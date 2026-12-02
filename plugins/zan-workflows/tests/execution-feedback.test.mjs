@@ -106,7 +106,7 @@ test('whitelisted records omit raw payloads and redact credential, URL and local
 
 test('metadata excludes unrelated input and keeps unknown host/model values', t => {
   const { options } = fixture(t);
-  const next = startRun({ skill: 'writing-plans', token: 'metadata-secret', host: { token: 'host-secret' } }, options);
+  const next = startRun({ skill: 'collecting-requirements', token: 'metadata-secret', host: { token: 'host-secret' } }, options);
   const metadata = readRun(next.runId, options).metadata;
   assert.equal(metadata.host.model, 'unknown'); assert.equal(metadata.host.name, 'unknown');
   assert.equal(JSON.stringify(metadata).includes('secret'), false);

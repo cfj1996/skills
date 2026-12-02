@@ -27,7 +27,7 @@ class ExecutionPlanRoutingTests(unittest.TestCase):
             self.assertNotEqual(offset, -1, f"expected {marker!r} after offset {start}")
             start = offset + len(marker)
 
-    def test_normal_requests_reach_the_planner_before_any_legacy_route(self):
+    def test_normal_requests_follow_the_same_plan_route(self):
         for name, ordinary in (("developing-requirement", "开发这个需求"), ("fixing-bug", "修复这个 Bug")):
             with self.subTest(name=name):
                 intake, start, exceptions = sections(name)
@@ -35,7 +35,7 @@ class ExecutionPlanRoutingTests(unittest.TestCase):
                                      "`SAVE → READ`", "回链", "新会话")
                 for field in ("现状", "基线", "分支", "规范", "前置 F", "产出", "D", "UI", "TC"):
                     self.assertIn(field, intake)
-                self.assertNotIn("legacy-execution.md", intake + start)
+                self.assertNotIn("legacy-execution.md", intake + start + exceptions)
                 self.assertNotIn("implementationBrief", intake)
                 self.assertIn(EXECUTOR, start)
                 self.assertIn("SESSION", intake)
@@ -46,12 +46,10 @@ class ExecutionPlanRoutingTests(unittest.TestCase):
                 self.assertIn("人工检查", start)
                 self.assertIn("submitting-for-test/SKILL.md", start)
                 self.assertIn("仅请求命令时只返回命令", exceptions)
-                legacy_links = re.findall(r'\]\((references/legacy-execution\.md[^)]*)\)', exceptions)
                 if name == "fixing-bug":
-                    self.assertEqual(legacy_links, ["references/legacy-execution.md#4-按请求交付"])
-                    self.assertIn("只剩提测或上线", exceptions)
-                else:
-                    self.assertEqual(legacy_links, [])
+                    self.assertIn("本轮仅要求交付", exceptions)
+                    self.assertIn("submitting-for-test/references/direct-submission.md", exceptions)
+                    self.assertIn("going-live/SKILL.md", exceptions)
 
     def test_selected_task_and_old_work_keep_their_scope(self):
         intake, _, exceptions = sections("developing-requirement")
@@ -62,8 +60,10 @@ class ExecutionPlanRoutingTests(unittest.TestCase):
 
     def test_batch_bugs_share_one_confirmation_but_each_has_a_plan_and_a_record(self):
         intake, start, exceptions = sections("fixing-bug")
-        self.assert_in_order(intake, "实际与预期", "回归验证", "一次确认", "每个 Bug 做只读",
-                             "版本/指纹", "确认后逐 Bug", "独立执行 Wiki", "唯一回链", "一 Bug 一页")
+        self.assert_in_order(intake, "实际与预期", "回归验证", "在会话展示完整方案",
+                             "批量合并展示并一次确认", "用户确认按整稿修复后")
+        optional_save = intake.split("明确要求保存时，沿用同一正文", 1)[1]
+        self.assert_in_order(optional_save, "只读 `PLAN`", "逐 Bug `SAVE → READ`", "唯一回链", "一 Bug 一页")
         self.assertIn("一份[完整修复记录]", start)
         self.assertIn("所选终点就绪后再实施", start)
         self.assertIn("待测试", exceptions)

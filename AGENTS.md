@@ -14,15 +14,14 @@ git log --oneline -5 -- skills/tapd-workflow
 git status --short
 node --test plugins/zan-workflows/tests/*.test.mjs
 python3 -m unittest discover -s plugins/zan-workflows/tests -p 'test_*.py'
-node --test plugins/zan-workflows/skills/writing-plans/tests/*.test.mjs
 node --test plugins/zan-workflows/skills/merge-request-review/tests/*.test.mjs
 python3 /Users/cfj/.codex/skills/.system/skill-creator/scripts/quick_validate.py \
-  plugins/zan-workflows/skills/writing-plans
+  plugins/zan-workflows/skills/collecting-requirements
 python3 -B plugins/zan-workflows/scripts/vendor/openai-plugin-validator/validate_plugin.py \
   plugins/zan-workflows
 ```
 
-The `npx` command fetches TAPD data for workflow execution. Run Git commands from this repository root; use a pathspec such as `-- skills/tapd-workflow` when history should be limited to one standalone skill. The remaining commands run the Zan plugin's complete Node test suite, official Skill validator and repository-pinned OpenAI Plugin validator. For a focused Wiki creation/supplementation/comment helper check, run `node --test plugins/zan-workflows/tests/ensure-test-wiki.test.mjs`; the complete Node suite already includes it. This test uses simulated TAPD responses and performs no external writes. For merge/Jenkins executor checks, run `node --test plugins/zan-workflows/tests/delivery-helpers.test.mjs`; these tests also use simulated remote responses. For TAPD registration and read-only closeout checks, run `node --test plugins/zan-workflows/tests/registration-closeout.test.mjs`; these tests simulate both TAPD and Git, without updating real items or deleting resources. For MCP session reuse, Jenkins adapters, automatic TAPD mappings and occupancy collectors, run `node --test plugins/zan-workflows/tests/adaptive-delivery.test.mjs`; remote responses are simulated and SQLite tests use disposable fixture databases. For long session input and GitLab approval compatibility, run `node --test plugins/zan-workflows/tests/session-approval-compat.test.mjs` and `python3 -m unittest discover -s plugins/zan-workflows/tests -p 'test_session_input_pty.py'`; the latter checks a real local PTY without remote writes. For TAPD list decoding, read-only preview recovery and exact Jenkins Job URL lookup, run `node --test plugins/zan-workflows/tests/submission-preflight.test.mjs`; these tests simulate responses without external writes. For browser checks, run `node plugins/zan-workflows/skills/writing-plans/tests/preview-review-panel.mjs`, then open the printed URL for the interactive module preview, add `?assert` for browser regression checks or `?wake&assert` for notification races.
+The `npx` command fetches TAPD data for workflow execution. Run Git commands from this repository root; use a pathspec such as `-- skills/tapd-workflow` when history should be limited to one standalone skill. The remaining commands run the Zan plugin's complete Node test suite, official Skill validator and repository-pinned OpenAI Plugin validator. For a focused Wiki creation/supplementation/comment helper check, run `node --test plugins/zan-workflows/tests/ensure-test-wiki.test.mjs`; the complete Node suite already includes it. This test uses simulated TAPD responses and performs no external writes. For merge/Jenkins executor checks, run `node --test plugins/zan-workflows/tests/delivery-helpers.test.mjs`; these tests also use simulated remote responses. For TAPD registration and read-only closeout checks, run `node --test plugins/zan-workflows/tests/registration-closeout.test.mjs`; these tests simulate both TAPD and Git, without updating real items or deleting resources. For MCP session reuse, Jenkins adapters, automatic TAPD mappings and occupancy collectors, run `node --test plugins/zan-workflows/tests/adaptive-delivery.test.mjs`; remote responses are simulated and SQLite tests use disposable fixture databases. For long session input and GitLab approval compatibility, run `node --test plugins/zan-workflows/tests/session-approval-compat.test.mjs` and `python3 -m unittest discover -s plugins/zan-workflows/tests -p 'test_session_input_pty.py'`; the latter checks a real local PTY without remote writes. For TAPD list decoding, read-only preview recovery and exact Jenkins Job URL lookup, run `node --test plugins/zan-workflows/tests/submission-preflight.test.mjs`; these tests simulate responses without external writes.
 
 The Plugin validator is an unmodified, revision-pinned copy from OpenAI Codex;
 its source, Git blob hashes and license are in
@@ -41,6 +40,10 @@ These simulated MCP calls cover record-free PLAN, required EXECUTE evidence,
 exact comment/workspace/Bug/author/body verification, read failures, late-bound
 HTML readback fingerprints, state drift, CONTINUE, non-Bug registration and
 the workflow-session entry. No remote comments or items are written.
+
+For single and batch Bug intake, full in-chat proposal confirmation, optional execution Wiki
+saving and working-location selection, run
+`python3 -m unittest discover -s plugins/zan-workflows/tests -p 'test_fixing_bug_scope_gate.py'`.
 
 For default direct submission, the implementation-only developer-inspection stop,
 manual-edit review refresh and standalone delivery confirmation, run
@@ -66,12 +69,6 @@ unknown-write continuation, use
 `plugins/zan-workflows/skills/submitting-for-test/tests/scenarios/review-single-bug-repair-record.md`
 with an independent evaluator. All supplied facts are simulated; no TAPD write,
 Git mutation, Jenkins call or source edit is needed.
-
-For the mounted review panel's public API authorization and destroyed-session
-isolation, run `node --test plugins/zan-workflows/skills/writing-plans/tests/review-panel-public-api.test.mjs`.
-The full Writing Plans suite includes these tests. For the trusted-click browser
-path, open the preview with `?confirm&assert` and click its confirmation button;
-it uses a simulated save receipt and does not write a Plan.
 
 For shared Story/Bug Wiki ownership, sibling Task discovery, cross-repository
 same-name branches, body-less append previews and idempotent links, run
@@ -128,23 +125,16 @@ retained historical hours and metadata-only updates. Review receipts and source
 facts are simulated; no real Task or review is created by these tests.
 The same suite checks separate page-development/API-integration Tasks within one
 module Plan, isolation between page Plans and calibration-source review freshness.
-For read-only behavioral forward tests of multi-page preparation, Mock-only scope,
-user throughput references, legacy single-file Plan rules, batch copy changes and
-selected-Task continuation, use
-`plugins/zan-workflows/skills/writing-plans/tests/scenarios/review-multi-page-requirement.md`
-with an independent evaluator. The supplied facts are simulated; no company API,
-Task creation, Plan save, branch or source write is needed.
 
 For read-only behavioral checks of connected Query Contract, Query-only, non-Query
 Mock reuse, normal-only defaults, explicit fault scope and business-state handling,
-use `plugins/zan-workflows/skills/writing-plans/tests/scenarios/review-mock-data-boundaries.md`
-with an independent evaluator under its read-only constraints. The existing
-`external-data-state.test.mjs` and `mock-safety.test.mjs` suites also verify that one
-normal scenario and configuration activation work through Plan/session persistence
-and authorized delivery checks; no page debug controls or company writes are needed.
+use `plugins/zan-workflows/skills/collecting-requirements/tests/scenarios/review-mock-data-boundaries.md`
+with an independent evaluator under its read-only constraints. The
+`mock-safety.test.mjs` suite covers authorized delivery checks with simulated responses.
 
-For prototype intake, tab reuse after an interrupted open, and transfer to a Plan
-panel, use `plugins/zan-workflows/skills/writing-plans/tests/scenarios/review-prototype-tabs.md`
+For prototype intake, tab reuse after an interrupted open, and handoff to
+requirements collection, use
+`plugins/zan-workflows/skills/collecting-requirements/tests/scenarios/review-prototype-tabs.md`
 with a read-only evaluator. All browser inventories and page observations are simulated.
 
 For optional cross-page acceptance paths, ordered UI references and partial starts, run
@@ -213,9 +203,6 @@ same-page continuation corrections and shared Wiki entry preservation, run
 `node --test plugins/zan-workflows/tests/change-consistency.test.mjs plugins/zan-workflows/tests/shared-test-wiki.test.mjs`.
 These checks use in-memory evidence and simulated TAPD responses, with no external writes.
 
-For external dependency phases, legacy Plan/Session migration, local Mock approval,
-shared-record rendering and snapshot freshness, run
-`node --test plugins/zan-workflows/skills/writing-plans/tests/external-data-state.test.mjs`.
 For Mock inventory/source binding, explicit test authorization, production exclusion and
 Jenkins pre-deploy gates, run
 `node --test plugins/zan-workflows/tests/mock-safety.test.mjs`.
@@ -259,7 +246,7 @@ Write skill docs in concise Markdown with clear `#`/`##` headings, short rule li
 
 ## Testing Guidelines
 
-The `zan-workflows` plugin includes the Writing Plans skill's Node tests under `plugins/zan-workflows/skills/writing-plans/tests/`; run the complete suite, official Skill validator and repository-pinned Plugin validator for every plugin change. For a standalone skill, run its owning workflow's targeted command, validate `skills/<skill-name>` with `skill-creator/scripts/quick_validate.py`, inspect generated artifacts when applicable, and confirm documented paths and commands still match the repository layout. Keep new scripts and tests inside their owning skill or plugin directory and document the exact command here.
+Run the complete Node and Python suites, the official Skill validator and the repository-pinned Plugin validator for every `zan-workflows` plugin change. For a standalone skill, run its owning workflow's targeted command, validate `skills/<skill-name>` with `skill-creator/scripts/quick_validate.py`, inspect generated artifacts when applicable, and confirm documented paths and commands still match the repository layout. Keep new scripts and tests inside their owning skill or plugin directory and document the exact command here.
 
 Also run `skills/merge-request-review/tests/*.test.mjs` within the plugin. These
 tests cover the renamed CLI without central configuration, ordinary and Zan

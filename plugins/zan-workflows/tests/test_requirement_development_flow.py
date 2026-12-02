@@ -23,7 +23,7 @@ class RequirementDevelopmentFlowTests(unittest.TestCase):
 
     def test_project_and_task_writers_are_retired_at_every_skill_entry(self):
         self.assertFalse((SKILLS / "breaking-down-requirement").exists())
-        self.assertFalse((SKILLS / "writing-plans/assets/page-delivery-plan-template.md").exists())
+        self.assertFalse(any(SKILLS.glob("*/assets/page-delivery-plan-template.md")))
         manifest = (PLUGIN_ROOT / ".codex-plugin/plugin.json").read_text()
         for entry in [manifest, *(f.read_text() for f in SKILLS.glob("*/SKILL.md"))]:
             self.assertNotRegex(entry, r"\bcreate_tasks?\b|phase=PLAN_WRITE|\$breaking-down-requirement")

@@ -1,7 +1,0 @@
-interface:
-  display_name: "zan:原型评审"
-  short_description: "核对页面、模块和交互的原型证据，把评审结果交回需求收集"
-  default_prompt: "使用 $writing-plans 评审这个页面原型，整理各功能的行为和待确认问题。"
-
-policy:
-  allow_implicit_invocation: false

@@ -1,8 +1,8 @@
 # 需求分支规则
 
-分支动作由 preparing-work 核实，创建由 implementing-work 或明确 BRANCH_ONLY
-操作执行。清单排版和确认边界统一使用
-[确定与执行清单规范](../../../references/execution-checklist.md)，本文件只定义分支事实。
+分支事实由 preparing-work 核实，并纳入
+[开工上下文](../../executing-tapd-plan/references/execution-context.md)。
+implementing-work 按获准的开工操作创建分支。明确的 BRANCH_ONLY 请求只办理分支。
 
 ## 名称与作者
 

@@ -27,7 +27,7 @@ Preferred lead model profile: `CRITICAL`。见[模型路由](../../references/mo
 
 ## 已有资料与窄范围请求
 
-- 仅要求建分支时按 [preparing-work](../preparing-work/SKILL.md) 办理，返回分支结果。仅请求命令时只返回命令。
+- 仅要求建分支时由 [preparing-work](../preparing-work/SKILL.md) 只读核实，再按本次分支授权办理并读回。仅请求命令时只返回命令。
 - 收到已有 Task 时先核实其父 Story 和所选范围。收集和执行都沿用真实工作项与页内功能映射。旧项目 Plan、分支和已完成结果可只读用作证据；需要独立开工时，从已确认的 TAPD Plan 恢复。
 
 ## Execution feedback

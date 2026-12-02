@@ -21,9 +21,11 @@ TAPD through `tapd-mcp`; do not open a browser merely because a TAPD page is ava
 When a prototype is needed, [reuse the target tab](../../references/tool-routing.md#原型读取与标签页复用) and pass on what was actually observed.
 Read [acceptance-scenarios.md](references/acceptance-scenarios.md) only for an
 ambiguous case or regression check.
-Use the [same checklist](../../references/execution-checklist.md#围绕同一清单编排)
-and existing handoff facts. Preparation fills missing facts for its selected row;
-it is not a new scope, authorization or full-workflow entry at each stage.
+Reuse the same [execution context](../executing-tapd-plan/references/execution-context.md)
+and confirmed scope. For a new Story or Bug, return preflight facts to
+[requirements collection](../collecting-requirements/SKILL.md) for the complete
+preview for its actual mode. A reply that only chooses the working location,
+branch or delivery options keeps the definition `PENDING` for implementation.
 
 When the orchestrator already supplied an exact project, repository, TAPD
 identity, scope and fixed branch with current evidence, validate those facts
@@ -37,7 +39,7 @@ when the intake actually lacks several shared item/branch facts. A COLLECTED res
 has no authority to edit code or create a branch. An outdated tracking ref still needs
 refresh; scope, remote base, working location and authorization must be verified.
 
-来自[执行中的 TAPD Plan](../executing-tapd-plan/references/execution-context.md)时，复用本轮指令引用的项目、工作位置、分支动作、基准与目的。核实当前远端和工作区后，按已选位置创建或复用分支。
+来自[执行中的 TAPD Plan](../executing-tapd-plan/references/execution-context.md)时，复用 `START` 已绑定的项目、工作位置、分支动作、基准与目的。只读核实当前远端和工作区，将结果交给负责实施的技能。
 
 ## Inputs
 
@@ -58,8 +60,9 @@ Accept exactly one TAPD URL plus optional hard constraints:
 Reuse an in-memory `implementationBrief`, Bug investigation summary, or an
 applicable formal Plan/Task result from the orchestrator. Validate its scope,
 evidence and acceptance against the same selected item and fixed branch.
-Small changes need no formal Plan or Task breakdown. Existing formal Plan/Task
-requirements and blockers remain binding; a shorter summary cannot bypass them.
+The brief or investigation supplies evidence for the Plan preview or the
+approved handoff. For implementation, bind the current confirmed scope and
+startup authorization before marking the definition `READY_FOR_HANDOFF`.
 
 Constraints are requirements, not hints. Never replace a supplied project,
 repository, or branch with a more plausible candidate.
@@ -95,9 +98,9 @@ repository, or branch with a more plausible candidate.
 6. Validate the confirmation source against every visible project, scope and
    branch fact. Missing or changed confirmation keeps the definition `PENDING`;
    never ask again when the current-conversation confirmation still matches.
-7. Derive the status plan with scope and branch facts. Display the concrete
-   changes in Chinese under the shared 确定清单 before approval; its confirmed
-   current content becomes 执行清单. Keep raw status
+7. Derive the status plan with scope and branch facts. Include the concrete
+   changes in Chinese in the current Plan preview or authorized startup
+   handoff. Keep raw status
    codes/payload, identity-source details and full SHA in the verified internal
    definition. The readable preview must still map exactly to those facts. For a
    Bug, apply [修复中状态与处理人](../implementing-work/references/bug-repair-owner.md)
@@ -111,8 +114,8 @@ repository, or branch with a more plausible candidate.
    `NOT_APPLICABLE_NON_BUG` with no target status, payload, authorization, or
    planned status write. Display the derived incremental scope, work mode, selected
    project/repository, selected/planned branch, and confidence/missing facts.
-   For `CONTINUE`, reuse still-valid project/branch confirmation and ask only
-   when incremental scope is not explicit or a bound fact changed.
+   For `CONTINUE`, reuse still-valid project/branch facts. Bind them to the
+   confirmed proposal or Plan revision and current startup scope, checking any changes.
 8. The lead checks every invariant in [contracts.md](references/contracts.md)
    against actual cited facts and matching human authority. Use applicable
    [branch-ref checks](scripts/inspect-branch-refs.mjs) and the Bug status/owner
@@ -139,7 +142,8 @@ repository, or branch with a more plausible candidate.
   tip; remote-ahead/diverged refs block automatic selection or synchronization.
 - Repository fingerprint, scope confirmation, exact branch decision, and a
   matching current-conversation branch/implementation confirmation must
-  pass before `READY_FOR_HANDOFF`.
+  pass the [terminal invariants](references/contracts.md#terminal-invariants)
+  before `READY_FOR_HANDOFF`.
 - A `CREATE` handoff must include the exact verified base ref and SHA. Never
   guess a base in `implementing-work`.
 - Only Bug definitions may carry a `WRITE_ACTIVE` status plan or target

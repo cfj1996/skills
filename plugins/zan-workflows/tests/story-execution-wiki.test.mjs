@@ -438,12 +438,16 @@ test('新版执行页同页同步需求与实现变化，保留旧回执并重�
   assert.equal(started.markdown, saved.markdown);
 });
 
-test('执行 Bug Plan 的新会话仅凭链接读回 Bug 的范围与既有进度', async () => {
+test('Bug 方案在会话完整展示且不访问 Wiki，明确转存后可按链接读回进度', async () => {
   const bugId = '111230010000102';
   const f = fixture({ bugId });
   const bug = { workspaceId: scope.workspaceId, parentWikiId: scope.parentWikiId, bugId };
   const body = await readFile(new URL('../skills/collecting-requirements/assets/example-bug-plan.md', import.meta.url), 'utf8');
-  const saved = await f.exec('SAVE', await f.confirmed({ ...bug, markdown: body, actor: input.actor }));
+  const preview = await f.exec('SESSION', { markdown: body });
+  assert.deepEqual(preview, { state: 'SESSION', markdown: body });
+  assert.deepEqual(f.calls, []);
+  assert.deepEqual(f.writes, []);
+  const saved = await f.exec('SAVE', await f.confirmed({ ...bug, markdown: preview.markdown, actor: input.actor }));
   const event = { ...bug, receiptId: 'p1.start', entry: '按确认分支开工', executor: '示例执行人', nextStep: '核对第一项回归',
     evidence: '已核对分支及开工授权', expectedPageSha256: saved.pageSha256,
     expectedApprovalFingerprint: saved.approvalFingerprint, progressAuthorized: true,

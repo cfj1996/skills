@@ -11,7 +11,8 @@
 | Same Bug still fails after test deployment | Classify `CONTINUE`, recover the original source branch, and select `USE_EXISTING`. |
 | Continue work has a prior Wiki/MR branch and a newly derived branch name | Ignore the new name and reuse the evidenced original branch. |
 | Continue work original branch is missing or candidates conflict | `PENDING` with evidence/candidates; never create from `develop`. |
-| Continue request explicitly names the incremental scope and bound facts are unchanged | Reuse prior project/branch confirmation; do not require a full checklist confirmation again. |
+| Continue request names the incremental scope and bound facts are unchanged | Reuse the project/branch facts. Verify the confirmed proposal or Plan revision and current startup scope. |
+| New Bug, user chose a worktree and branch without seeing or approving the complete proposal | Keep `PENDING` for implementation and return the verified choices for the complete repair proposal. |
 | Initial Bug is not active | Plan one authorized `WRITE_ACTIVE` payload containing both `修复中` status and the verified repair account in `current_owner`. |
 | Bug is already `修复中` but still belongs to a tester, another person or nobody | Plan an authorized `WRITE_ACTIVE` owner correction; never select `NO_CHANGE` by status alone. |
 | Bug active status and verified repair account both match | Plan `NO_CHANGE` with current status/owner evidence. |

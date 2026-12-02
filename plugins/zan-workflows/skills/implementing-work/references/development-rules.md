@@ -4,7 +4,9 @@
 
 Do not edit until all are true:
 
-- the definition is `READY_FOR_HANDOFF` and scope is confirmed;
+- the definition is `READY_FOR_HANDOFF` and matches the confirmed complete
+  SESSION proposal and its current authorization, or the confirmed TAPD Plan
+  and current START scope;
 - actual canonical repository path, Git root, and origin match the definition;
 - starting HEAD, current branch, and `git status --short` are known;
 - the exact fixed branch is created or selected according to the definition;
@@ -14,7 +16,7 @@ Do not edit until all are true:
   source for repository, scope, source/base, target branch, operation and purpose;
 - current branch equals that fixed branch; and
 - required Bug state/account changes were displayed in Chinese and authorized in the
-  current standalone call or confirmed `fixing-bug` checklist, then checked by
+  current authorized startup, then checked by
   the lead/helper against actual state/owner/member evidence and exact authority
   (independent scrutiny only for a substantive ambiguity), written/read back with
   both status and verified repair-owner
@@ -35,10 +37,10 @@ repository blocks Bug completion, including when other repositories already pass
 
 ## Direct branch rule
 
-Work in the verified project on the fixed branch. Do not create temporary
-branches/worktrees, use a detached HEAD, move the work to another branch, or
-stash/reset unrelated user changes. Multiple Bugs may intentionally share the
-same branch.
+Use the verified project, fixed branch and approved working location.
+Create a worktree only at the exact approved path under the applicable
+workspace Git rules. Keep the fixed branch checked out and preserve unrelated
+working changes. Multiple Bugs may share the same confirmed branch.
 
 ## Change and verification
 
@@ -47,10 +49,9 @@ same branch.
   write scopes/resources and validates returned changes; workers do not run the
   whole workflow. Stop and confirm related writers have exited before changing
   ownership, shared setup or branches, or doing integration/final review.
-- Use the approved brief or applicable formal Plan/Task result. A brief covers
-  behavior, evidence, steps and verification without requiring a Plan, Task or
-  estimate. Existing formal Plan/Task blockers remain binding. Load schedule
-  guidance only when the user requests scheduling or date handling.
+- Use the confirmed scope, its verification requirements and any applicable
+  Task scope. A brief can carry behavior, evidence and steps for that scope.
+  Load scheduling guidance when the user requests it.
 - Diagnose before changing code and keep the implementation within approved
   scope.
 - Implement and verify observable behavior slices. Check the highest-impact

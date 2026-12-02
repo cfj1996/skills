@@ -47,7 +47,11 @@ Use the [same checklist](../../references/execution-checklist.md#围绕同一清
 as the shared scope/authority source; this phase derives exact technical inputs,
 not another business plan. A precursor output or partial provider review cannot
 replace the required complete reviewed set for formal submission.
-An immediate or manually started execution Wiki is an orchestrated handoff. Its current start instruction incorporates its verified branch, purpose and selected Git, Wiki and Jenkins operations. Follow the [execution context](../executing-tapd-plan/references/execution-context.md) for automatic delivery.
+A confirmed in-chat repair proposal or a started execution Wiki can authorize
+an orchestrated handoff. Reuse its current confirmation of the verified branch,
+purpose and selected Git, test Wiki and Jenkins operations. Carry the Wiki's
+START binding when the execution used a saved TAPD Plan. Follow the
+[execution context](../executing-tapd-plan/references/execution-context.md).
 Reuse the checklist's current explicit choices. Without overrides, resolve
 `STANDARD` and `DEPLOY` by default, including incoming `AUTO`: merge to the
 verified test target, build/deploy its test environment and include Wiki.

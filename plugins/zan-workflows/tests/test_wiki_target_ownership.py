@@ -4,10 +4,8 @@ import unittest
 
 
 PLUGIN_ROOT = Path(__file__).resolve().parents[1]
-FIXING = (PLUGIN_ROOT / "skills/fixing-bug/references/legacy-execution.md").read_text()
-FIXING_CONTRACT = (
-    PLUGIN_ROOT / "skills/fixing-bug/references/contracts.md"
-).read_text()
+FIXING = (PLUGIN_ROOT / "skills/fixing-bug/SKILL.md").read_text()
+COLLECTING = (PLUGIN_ROOT / "skills/collecting-requirements/SKILL.md").read_text()
 DRAFTING = (PLUGIN_ROOT / "skills/drafting-wiki/SKILL.md").read_text()
 DRAFTING_RULES = (
     PLUGIN_ROOT / "skills/drafting-wiki/references/wiki-template.md"
@@ -39,12 +37,12 @@ PROJECT_RELATIONS = (
 
 
 class WikiTargetOwnershipTests(unittest.TestCase):
-    def test_legacy_bug_submission_never_requires_user_test_wiki_target(self):
-        self.assertNotIn("target_wiki_url", FIXING + FIXING_CONTRACT)
-        self.assertIn("不向用户索要 Wiki URL", FIXING)
-        self.assertIn("缺少用户提供的 Wiki URL 不阻塞预检", FIXING_CONTRACT)
-        self.assertRegex(FIXING, r"明确需要(?:提测)?\s*Wiki[^\n]*`STANDARD`")
-        self.assertIn("Wiki 链接不能进入“需求待确认”", FIXING)
+    def test_explicit_bug_save_resolves_the_execution_wiki_in_its_own_space(self):
+        self.assertNotIn("target_wiki_url", FIXING + COLLECTING)
+        self.assertIn("目的地使用条目所在空间的执行文档父 Wiki", COLLECTING)
+        self.assertIn("明确要求保存时，沿用同一正文", FIXING)
+        self.assertIn("保存目标、确切版本及回链", FIXING)
+        self.assertIn("核对正式页及唯一回链", FIXING)
 
     def test_drafter_resolves_existing_before_planning_creation(self):
         linked = DRAFTING.index("comments once")

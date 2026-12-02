@@ -22,7 +22,7 @@ not a new persisted schema or a queue of unrelated work items.
 | Section | Required facts |
 | --- | --- |
 | Source | TAPD URL/type/short ID and approved scope from the original definition(s); preserve selected Task/step attribution when grouping |
-| Execution input | approved scope, concrete risks and the applicable formal Plan/Task contract, in-memory `implementationBrief`, or Bug investigation/implementation summary |
+| Execution input | approved scope, current TAPD Plan revision and START context or complete SESSION proposal with explicit execution authority, and evidence from the brief or investigation |
 | Repository | expected and actual project, path, Git root, origin, starting/final HEAD |
 | Branch | action `CREATE|USE_EXISTING`, expected branch, actual branch, exact approved base ref/SHA when created, and reusable current-conversation confirmation source |
 | TAPD status | item type and `WRITE_ACTIVE|NO_CHANGE|SKIPPED_ALREADY_WAITING_TEST|NOT_APPLICABLE_NON_BUG`; current status/owner, verified repairOwner account/workspace/source/member evidence, combined status+owner target/payload/purpose, authorization source, validation/write/readback only for a Bug `WRITE_ACTIVE` |

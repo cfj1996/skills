@@ -9,7 +9,7 @@
 | --- | --- |
 | Identity | TAPD URL, type, item ID, short ID, title |
 | Context | cited requirement facts, conflicts, missing facts, confidence and reasons |
-| Execution context | brief or Bug investigation summary for the selected scope; applicable formal Plan/Task result when needed, with current evidence and concrete verification risks |
+| Execution context | confirmed TAPD Plan revision and startup authorization, or a complete in-chat proposal and current authorization to execute it, plus current evidence and verification risks |
 | Work mode | `INITIAL|CONTINUE`, trigger evidence, reused confirmation facts, and original-branch recovery evidence when applicable |
 | Scope | in-scope work, excluded work, acceptance criteria, confirmation state |
 | Project | selected project, canonical repository path, Git root, origin remote, verification result |
@@ -63,6 +63,8 @@
 - an explicit initial scope or an evidence-backed incremental scope under
   `CONTINUE`;
 - one exact branch action and passing branch checks; and
+- current authorization for the confirmed complete SESSION proposal or
+  the TAPD Plan revision and START scope;
 - one matching current-conversation branch/scope confirmation source; and
 - one status plan consistent with TAPD type, work mode and current status; and
 - all required evidence-backed checks mapped to `VALIDATION_PASSED`; ordinary
@@ -75,10 +77,8 @@ Use `PENDING` only for missing evidence or a named user choice that could make
 the definition valid. Use `BLOCKED` for a proven mismatch or conflict. Neither
 state advertises an eligible handoff or performs a write.
 
-A brief supplies execution and verification context, not permission or a
-formal Plan. Small changes need no TaskBreakdown or Plan solely to validate
-this definition. Existing formal Plan/Task requirements remain binding; all
-inputs must satisfy the terminal invariants above.
+Use the brief or investigation as evidence. Selection of a worktree or branch
+on its own supplies working-location evidence and keeps the definition `PENDING`.
 
 The definition must not include runtime IDs, persistence paths, prior-run
 history, generated evidence paths, or private validator output.

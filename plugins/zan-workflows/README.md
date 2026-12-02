@@ -3,11 +3,11 @@
 | 工作入口 | 第一次会话 | 新会话 |
 | --- | --- | --- |
 | [需求开发](skills/developing-requirement/SKILL.md) | 收集 Story，确认各项目的功能、交互、接口和验收 | 执行该 Story 的 TAPD Plan |
-| [Bug 修复](skills/fixing-bug/SKILL.md) | 收集复现、原因、受影响项目和回归用例。批量时每个 Bug 一页 | 执行该 Bug 的 TAPD Plan，沿用一条修复记录 |
+| [Bug 修复](skills/fixing-bug/SKILL.md) | 会话展示每个 Bug 的完整修复方案，确认后就地开工 | 明确保存为 TAPD Plan 时，可凭 Wiki 链接开工 |
 
-[需求收集](skills/collecting-requirements/SKILL.md)有两个输出模式。「只在会话看」直接展示评审稿。普通需求开发和 Bug 修复默认生成 TAPD Plan，在用户确认当前版本后保存到执行 Wiki，读回并把链接关联至原条目，默认手动执行，到此结束。「确认并立即执行」则在同一会话直接开工。同一个工作项的所有项目、外部数据、模块、功能、交互和测试使用页内编号。
+[需求收集](skills/collecting-requirements/SKILL.md)在会话展示完整方案。「只在会话看」展示后结束。普通 Bug 经确认后就地开工。普通需求开发或明确要求保存的 Bug，在确认后写入执行 Wiki 并回链原条目。默认返回链接后结束。明确「保存并立即执行」时，读回正式版本后在同一会话开工。
 
-在新会话发送「执行 TAPD Plan <Wiki 链接>」进入[执行技能](skills/executing-tapd-plan/SKILL.md)。它读取确认版本和实际进度，从符合条件的步骤继续。单独打开链接时只读查看。立即与手动开工共享[执行上下文](skills/executing-tapd-plan/references/execution-context.md)，自动完成其中已确认的分支操作、测试交付及构建。历史 Task 和本地 Plan 可以只读提供范围证据。
+在新会话发送「执行 TAPD Plan <Wiki 链接>」进入[执行技能](skills/executing-tapd-plan/SKILL.md)。它读取确认版本和实际进度，从符合条件的步骤继续。单独打开链接时只读查看。立即与手动开工共享[执行上下文](skills/executing-tapd-plan/references/execution-context.md)，自动完成其中已确认的分支操作、测试交付及构建。已有 Task 可以只读提供范围证据。
 
 ## 实施与直接提测流程
 
@@ -20,27 +20,13 @@
 已完成的提交、推送或 MR 准确核实后复用，不重复开发、建分支或建 Task/Plan。
 “直接提测”不等于跳过构建；明确“不构建/跳过发布”才关闭构建。
 
-## 六列确定清单与执行清单的续接
+## 方案确认与执行
 
-继续已确认的六列清单，或独立交付流程要求该格式时，使用[统一清单](references/execution-checklist.md)。
-先完成其中的[确认前准备](references/execution-checklist.md#确认前准备)，
-再按[完整展示模板](references/execution-checklist.md#完整展示模板)生成整份清单。
-范围摘要和分支预检不是执行确认点；所选测试交付的准确目标及 Wiki 预览
-应在首次确认前查清，正式提交计划仍在实现评审完成后生成。
+普通 Bug 在会话展示复现、原因、修复范围、工作位置、分支、实施步骤、回归验收和本轮操作。小修复和批量修复同样需要完整展示。
+单独选择工作位置、分支或构建选项后，继续准备整稿。会话稿获准开工后直接进入实施。
+需要从正式 Wiki 开工时，使用读回的确认版本和 `START` 上下文。
 
-确认前叫“确定清单”，确认后同一内容转为“执行清单”；实质调整后返回
-确定阶段并重印完整清单，确认后继续。顶部概览列执行项目名称（可多个）、
-关联缺陷/需求及本轮交付，不重复关联记录已有标题。合并和部署按项目分别说明；同一 Bug/Story
-共用一个 Wiki 选择及包含各项目条目的模板，不按项目另建页面。
-
-| 项目 | 分支 | 交付范围 | 实施方案 | 验收标准 | 需求待确认 |
-| --- | --- | --- | --- | --- | --- |
-
-已存在且选定的 Task 只读用于限定原需求范围。
-
-长内容通过 `#01`、`#02` 关联数字备注；有 Plan 时链接准确详情，无 Plan
-直接展开，不为链接生成额外文档。对外只说明本轮目标、实际风险和具体动作，
-不输出内部路由码、原始 payload 或完整 SHA。
+已有 Task 只读用于核实父需求和所选范围。
 
 “需求待确认”只记录业务范围、字段业务含义、规则、角色行为、流程闭环和
 可观察验收的决定。接口、传输字段、凭据配置、环境和外部服务单列
@@ -65,15 +51,9 @@ Mock模块、数据、handler、runtime及启用入口，源码退出、制品�
 [项目检查模板](assets/project-mock-check/check-mock.mjs)接入已有发布入口；
 本插件更新不会自动给业务项目安装检查或修改Jenkins配置，缺接入须准确说明。
 
-正式需求/缺陷 Plan 使用一份 Wiki Markdown。面板的旧模型仅用于还原历史评审事实。
-
-Bug 的 TAPD 更新与单条最终修复记录规则合并展示；“合并与测试环境”明确合并、是否需要
-提测 Wiki、构建三项，普通修复/开发默认都需要。需要 Wiki 时，确认前先
-展示本次模板预览。用户调整范围/方案或交付选项后重新展示完整清单，不能
-只说沿用上次清单或把单个选项回答当成执行确认；方案就绪后只问一次
-“是否按以上确定清单执行？”。正式 Wiki 正文按已确认模板和实际结果生成、
-验证后沿用执行清单写入；独立提测仍确认具体正文/计划。提交号、构建号等
-确定性补全不触发新确认，实质新增范围或操作才补充授权。
+开工时按本轮选择核对合并、提测 Wiki 和构建。选中 Wiki 时预览适用模板，
+在交付时依据实际结果生成正文。经授权的操作连续推进。提交号、构建号
+等确定性补全使用真实回执，新增范围或操作时补充对应授权。
 
 选定合并的冲突按已确认 A → C → B 条件自动解决、验证和评审后继续；不擅自
 扩大业务或删除资源。主流程收尾给执行结果和下一步建议，不例行询问是否
@@ -90,7 +70,6 @@ Bug 在“合并与测试环境”末尾补“TAPD 状态：待测试（提测�
 | [preparing-work](skills/preparing-work/SKILL.md) | 只读条目、项目、范围与固定分支核验 | 开始及写前事实刷新 |
 | [collecting-requirements](skills/collecting-requirements/SKILL.md) | 项目范围、功能点与依赖确认 | 会话稿或已确认的执行 Wiki |
 | [executing-tapd-plan](skills/executing-tapd-plan/SKILL.md) | 从链接恢复已确认的 Story / Bug | 在获准分支实施、验证、回填 |
-| [writing-plans](skills/writing-plans/SKILL.md) | 只读原型评审与范围证据 | 需要在原型上收集意见时 |
 | [implementing-work](skills/implementing-work/SKILL.md) | 固定分支实现、验证、独立评审及 Bug 记录 | 已确认实施时 |
 | [submitting-for-test](skills/submitting-for-test/SKILL.md) | dev/develop 交付、所选测试部署、Wiki 和适用 TAPD 登记 | 默认测试交付，或明确要求提测/合并构建时 |
 | [going-live](skills/going-live/SKILL.md) | 原分支主线交付、适用包发布/升级、Wiki 与清理计划 | 明确要求上线时 |
@@ -190,7 +169,7 @@ codex plugin add zan-workflows@cfj-skills --json
 ## 调用示例
 
 ```text
-使用 $fixing-bug 修复 <TAPD Bug URL>。先让我确认各项目的修复点、回归用例和执行文档。
+使用 $fixing-bug 修复 <TAPD Bug URL>。先在会话展示修复点、分支、实施方案和回归用例，确认后开工。
 使用 $collecting-requirements 只在会话中评审 <需求或 Bug URL> 的项目、功能点与数据缺口。
 使用 $executing-tapd-plan 执行 <执行 Wiki URL>。
 使用 $developing-requirement 开发这个需求：<TAPD URL>。本次只完成开发和验证。

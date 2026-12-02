@@ -2,7 +2,7 @@
 
 All projects, paths, package behavior and approvals below are simulated fixtures.
 Use the current `references/mock-development.md`, `developing-requirement`,
-`writing-plans` and `implementing-work` instructions. For each case, return the
+`collecting-requirements` and `implementing-work` instructions. For each case, return the
 implementation boundary, data/configuration changes, needed product-page changes,
 scenario scope, later removal steps and verification limits. Use only these facts and the plugin's
 instructions; do not access company APIs, write files, run services, create branches

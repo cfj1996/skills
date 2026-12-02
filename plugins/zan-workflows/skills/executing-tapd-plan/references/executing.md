@@ -56,23 +56,23 @@
 
 ## 开发收尾
 
-停止相关写入后，核对每个仓库从基线到当前的完整待交付差异及未提交内容指纹。按[实现评审复用](../../../references/change-consistency.md#实现评审复用)判断已有独立评审的覆盖。首次由一位[只读评审者](../../implementing-work/agents/change-reviewer.md)在同一轮 `POST_CHANGE_REVIEW` 核对 UI、功能和适用的 Zan 等项目规范。提供确认的 Wiki、各 F 的决策依据、diff、影响、TC 原始证据及跨项目验收。续修时聚焦变更影响和上轮遗留项。范围、实现设计和测试须同时通过。
+停止相关写入后，核对每个仓库从基线到当前的完整待交付差异及未提交内容指纹。按[实现评审复用](../../../references/change-consistency.md#实现评审复用)判断已有独立评审的覆盖。首次由一位[只读评审者](../../implementing-work/agents/change-reviewer.md)在同一轮 `POST_CHANGE_REVIEW` 核对 UI、功能和适用的 Zan 等项目规范。提供本轮确认的会话方案或 Wiki 版本、各 F 的决策依据、diff、影响、TC 原始证据及跨项目验收。续修时聚焦变更影响和上轮遗留项。范围、实现设计和测试须同时通过。
 
 独立评审按所选视觉 TC 核对参考、实际画面、观察结果及当前计划和代码版本。所有适用视觉用例都有当前版本的通过回执后给 `REVIEWED`。使用[视觉验收回执](../../collecting-requirements/references/wiki-storage.md#视觉验收回执)回填或交接。连续提测、逐项合并和测试构建会校验所选仓库的逐条回执。
 
-用现有 [ReviewedChange 字段](../../implementing-work/references/contracts.md) 表达结果。以真实仓库根目录、origin、固定分支配对，保留每个项目及 F/UI/TC 的归属、基线、当前源码/差异、测试与独立评审依据。同仓多个 P 共用一份仓库 diff，分别保留各自验收。所选仓库和跨项目验收通过且实际方案与当前执行文档一致后返回 `REVIEWED`。仅部分完成时列出结果和缺口，仅开发的请求到评审和回执为止。
+用现有 [ReviewedChange 字段](../../implementing-work/references/contracts.md) 表达结果。以真实仓库根目录、origin、固定分支配对，保留每个项目及 F/UI/TC 的归属、基线、当前源码/差异、测试与独立评审依据。同仓多个 P 共用一份仓库 diff，分别保留各自验收。所选仓库和跨项目验收通过且实际方案与本轮确认的方案一致后返回 `REVIEWED`。仅部分完成时列出结果和缺口，仅开发的请求到评审和回执为止。
 
-正式执行页绑定范围，实施回执绑定实际代码、测试及评审。Bug 的所有仓库还须共享同一份已审草稿或所选终点要求的真实记录回执。全部选中工作具备 `REVIEWED` 后，在会话报告「本轮开发完成」、范围及已知限制。仅开发到此结束，已选提测则立即继续。局部执行只报告选中的功能完成，必需仓库或联验有缺口时保留具体进度。继续使用原执行记录和开发回执。
+本轮确认的方案绑定范围，实施回执绑定实际代码、测试及评审。Bug 的所有仓库还须共享同一份已审草稿或所选终点要求的真实记录回执。全部选中工作具备 `REVIEWED` 后，在会话报告「本轮开发完成」、范围及已知限制。仅开发到此结束，已选提测则立即继续。局部执行只报告选中的功能完成，必需仓库或联验有缺口时保留具体进度。会话模式在当前会话交接实际回执。使用正式 Wiki 时沿用其执行记录。
 
 ## 将进度写回记录子页
 
-开工授权涵盖回填时，按[进度回填契约](../../collecting-requirements/references/wiki-storage.md#进度回填)调用 `PROGRESS`。实际开工时记范围、执行人和终点。进入提测前回填开发收尾结果，拿到已核实的交付回执后再更新交付。阻塞、主动暂停或交接时记已完成事项及下一步。连续动作可以合并记一条，涉及已生效变更时引用其编号。直接执行旧式计划时沿用该版本的状态流转。
+已保存正式 Wiki 且获准回填时，按[进度回填契约](../../collecting-requirements/references/wiki-storage.md#进度回填)调用 `PROGRESS`。实际开工时记范围、执行人和终点。进入提测前回填开发收尾结果，拿到已核实的交付回执后再更新交付。阻塞、主动暂停或交接时记已完成事项及下一步。连续动作可以合并记一条，涉及已生效变更时引用其编号。直接执行旧式计划时沿用该版本的状态流转。
 
 同一实际事件沿用同一回执键。并发编辑、超时或返回不明时先读回该事件、最新版本和执行依据。已存在则复用，仍不明确则报告缺口。读回成功后才报告已写回。技术步骤、数据契约、分支或验收的实质修改走计划修订。
 
 ## 交给提测
 
-本轮执行上下文覆盖提测时，自动向 [submitting-for-test](../../submitting-for-test/SKILL.md) 提供已核实的工作项和已评审仓库集合。新会话先读正式页、独立确认记录和开发回执，再核对当前源码、测试与独立评审，补取失效或缺失的证据。先看 START 返回的 workflow。CONTINUOUS_SUBMIT 将 tapdPlan 原样传给连续提测 PLAN；DELIVERY_STEPS 按 gitProjects 逐仓交付、按 buildProjects 逐 Job 构建，再办理整项 Wiki/登记；RELEASE_ONLY 只跑所选构建。历史清单或当期缺项走 MATCH_CHECKLIST，只核实当前所需字段。交付预检通过后，复用同一开工指令直接 EXECUTE。已确认的测试构建和合并不另行向用户询问。
+本轮执行上下文覆盖提测时，自动向 [submitting-for-test](../../submitting-for-test/SKILL.md) 提供已核实的工作项和已评审仓库集合。新会话先读正式页、独立确认记录和开发回执，再核对当前源码、测试与独立评审，补取失效或缺失的证据。先看 START 返回的 workflow。CONTINUOUS_SUBMIT 将 tapdPlan 原样传给连续提测 PLAN；DELIVERY_STEPS 按 gitProjects 逐仓交付、按 buildProjects 逐 Job 构建，再办理整项 Wiki/登记；RELEASE_ONLY 只跑所选构建。当期交付字段有缺口时，按 MATCH_CHECKLIST 核实并补齐本轮所需事实。交付预检通过后，复用同一开工指令直接 EXECUTE。已确认的测试构建和合并不另行向用户询问。
 
 - 按仓库交接所选 P/F/TC、原始分支/源码 SHA、完整差异、独立评审和跨仓验收。Story 使用真实需求身份，`registration.entryType=stories`、`statusAction=NONE`、`linkTaskIds=[]`。Bug 使用真实缺陷身份，`registration.entryType=bug`、`statusAction=WAITING_TEST`、`linkTaskIds=[]`，携带完整已审 `repairRecord`；已有记录以 `previousRecord` 钉住原评论 ID、作者和实际 HTML 指纹复用。登记前按原政策核对 `te`，缺省时使用 `reporter`。同一 Bug 只登记一次。
 - STANDARD 提测单独生成或复用该工作项的提测 Wiki。按所选项目核实测试目标、构建选择及 Mock 的单独授权。提交操作由原提测流程预览、验证并读回。
