@@ -1,6 +1,6 @@
 ---
 name: submitting-for-test
-description: Use for 直接提测 after implementation or developer inspection; verify the existing change, deliver it to the verified test branch, run selected test builds and Wiki updates, and register TAPD without repeating implementation.
+description: Handle 提测 and 直接提测 for reviewed changes, including test-branch delivery, the selected build, the TAPD test Wiki and comments, and applicable registration.
 ---
 
 # Submit for Test
@@ -11,6 +11,25 @@ description: Use for 直接提测 after implementation or developer inspection; 
 面向中文用户时，限制、确认理由与阻塞原因均用中文说明；解释确认出处时，
 链接本技能并引用下方中文确认条款。用户未要求核对英文原文时，不附英文
 规则引文；机器字段、枚举、代码、命令和路径保持原样。
+
+## 提测指令与结果
+
+接口接受 `submission_phase=PLAN|EXECUTE`。先只读准备计划，再按当前用户指令决定是否执行。需求、Bug 编排和单独运行共用以下规则。
+
+- 已确认修复范围并完成评审后，用户说「提测」「直接提测」就是当前交付的执行指令。
+  复用上下文中的工作项、仓库、原分支和目的，从项目规则与实时读回核实测试目标、
+  Git/MR 操作、Job、Wiki 和登记。主代理内部核对 `PREPARED`，授权匹配时当轮进入 `EXECUTE`。
+- 默认的 `STANDARD` 交付包含测试分支交付、所选测试构建、提测 Wiki 与工作项回链。
+  Bug 还须读回独立的完整修复记录，再登记待测试。Jenkins 接受准确队列后继续办 Wiki 和 TAPD，
+  最终按实际回执汇报。明确只构建时走 [running-release](../running-release/SKILL.md)。
+- 已确认可独立验收的修复（如只修 H5）按本轮范围执行同一提测流程，Wiki 与修复记录列明
+  实际验收和范围外的待办。仍属本轮必需的项目或验收未通过时，报告具体阻塞。用户接受
+  非必需修复为已知问题时，记录验收限制，接着办原提测。
+- 用户说「先看看」「只预览」「等我确认」时，展示计划后停在只读阶段。只在只读核实后仍有
+  目标歧义、实质业务取舍或新增操作缺授权时询问具体缺项。Mock 测试放行、生产发布等仍需各自的明确授权。
+- 常规交付新增独立评审次数为零，复用仍匹配的实现评审与验证回执。提交和推送核对已审内容与远端，
+  合并核对 MR、CI、权限和实际包含关系，构建核对 Job、参数、源码和队列回执。合并冲突、人工改动
+  或失效证据使业务行为发生变化时，只复核该增量及实际使用方。项目明定的审批和必检仍按其要求办理。
 
 ## Mock test-delivery gate
 
@@ -91,14 +110,7 @@ long human/reviewer waits; the default idle limit is five minutes. Request
 timeouts/unknown writes require actual-effect inspection, never automatic
 replay. Follow the linked session reference for timing and budget flags.
 
-## 提测指令与结果
-
-接口接受 `submission_phase=PLAN|EXECUTE`。先只读准备计划，再按当前用户指令决定是否执行。需求、Bug 编排和单独运行共用以下规则。
-
-- 用户说「提测」「直接提测」时，把这条执行指令与当前上下文中的工作项、仓库、源和测试目标分支、交付目的、Git/MR 操作、所选构建、Wiki 及登记逐项对应。可只读核实的技术细节由执行方补齐。操作和目标明确，或已有覆盖本次交付的开工确认时，主代理核对只读预检，直接在同一轮进入 `EXECUTE`，最后汇总实际回执。
-- 常规交付新增独立评审次数为零。提交和推送核对已审内容与远端，合并核对 MR、CI、权限和实际包含关系，构建核对 Job、参数、源码和队列回执。合并冲突、人工改动或失效证据使业务行为发生变化时，只复核该增量及实际使用方。适用项目明定的审批和必检仍按其要求办理。
-- 用户说「先看看」「只预览」「等我确认」时，展示计划后停在只读阶段。交付目标有歧义、需要业务取舍或新增操作未获授权时，只问具体缺项。Mock 测试放行、生产发布等仍需各自的明确授权。
-- 已发起提测后，用户明确接受某项非必需修复为已知问题时，保留该决定及验收限制，接着办原提测。沿用与当前内容匹配的实现评审、lint、契约和浏览器记录；缺哪个场景就补哪个。独立评审仍未通过时，只把受影响的结论和新依据交回评审者。
+## Plan and execution evidence
 
 Carry the `ReviewedChange`, work definition, Git snapshot, TAPD item and Wiki
 target through both phases. `PLAN` does not repeat implementation review or
@@ -111,7 +123,7 @@ the exact target was identified in `PLAN`.
 
 ## Direct submission after developer inspection
 
-Use [直接提测](references/direct-submission.md) when the user asks “直接提测”,
+Use [直接提测](references/direct-submission.md) when the user asks “提测”, “直接提测”,
 “代码确认了，提测” or returns after IMPLEMENT to request delivery. It is also the
 standalone entry for existing reviewed work. “直接提测” selects delivery, not SKIP;
 only an explicit “不构建/跳过发布/不发测试环境” disables the build. Re-resolve this
@@ -416,7 +428,7 @@ and implementation evidence. The executors verify writes and read back their res
    guessed receipt or continued dependent write.
    Report the actual readback status in the result, never the checklist's target
    as a completed transition while merge/deployment/Wiki prerequisites remain pending.
-   按项目汇总实际提交、MR/合并、已受理的测试构建和链接、Wiki、TAPD 结果及已知问题。部分完成时列出已完成步骤、当前阻塞及未执行项。
+   按项目汇总实际提交、MR/合并及已受理构建的 Job 链接，另附提测 Wiki 链接、回链评论、Bug 修复记录及登记的实际读回结果。部分完成时列出已完成步骤、当前阻塞及未执行项。
 
 ## Failure behavior
 

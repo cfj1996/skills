@@ -51,7 +51,7 @@ class LegacyBugFlowStateAndConfirmationTests(unittest.TestCase):
                        "submission_phase=PLAN", "submission_phase=EXECUTE", "dev/develop"]:
             self.assertIn(marker, FIXING)
         self.assertIn("execution-checklist.md#执行清单的确认复用", FIXING)
-        self.assertIn("单独调用提测技能仍按其独立计划确认", FIXING)
+        self.assertIn("../../submitting-for-test/SKILL.md#提测指令与结果", FIXING)
         self.assertIn("Select `DEPLOY`; preserve an explicit `SKIP`", DEPLOYMENT)
         self.assertIn("SKIPPED_BY_INTENT", DEPLOYMENT)
         self.assertIn("一份完整 `SubmissionPlan`", DEPLOYMENT)

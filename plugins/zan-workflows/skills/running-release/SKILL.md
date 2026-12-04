@@ -13,6 +13,8 @@ only when model selection is available. No TAPD item is required for a standalon
 
 ## Choose the flow first
 
+用户说「提测」「直接提测」「发测试环境后提测」时，由 [submitting-for-test](../submitting-for-test/SKILL.md) 持有本轮交付与授权。Jenkins 是其中一步，返回 `BUILD_SUBMITTED` 后交还原流程处理 Wiki、评论和适用登记。独立构建入口适用于用户当前只要求 Jenkins 构建或测试环境发布的情况。
+
 - **Daily build (default):** a standalone application/project build for a verified
   dev/test Job, including its normal dev/test deployment. “构建项目”, “构建测试环境”
   and “重新构建” are candidates for this short flow; they never imply production
