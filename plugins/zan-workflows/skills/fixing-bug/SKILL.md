@@ -22,6 +22,9 @@ Preferred lead model profile: `CRITICAL`。见[模型路由](../../references/mo
 
 ## 开发收尾与交付
 
+在已有评审结果的会话收到「提测」或「直接提测」时，按
+[提测指令与结果](../submitting-for-test/SKILL.md#提测指令与结果)核对本轮范围和授权，预检通过后当轮交付。
+
 按[开发收尾](../executing-tapd-plan/references/executing.md#开发收尾)完成实现评审，取得本轮范围的 `REVIEWED` 后报告「开发完成」。
 
 每个 Bug 只产生一份[完整修复记录](../implementing-work/references/bug-repair-record.md)。其发表时点与一条执行页回链分别核验。“先完成代码，我检查后再提测”走 `IMPLEMENT`，直接提测：否，完成评审与所需的单条修复记录后停在人工检查。已选择并授权提测时，把已审变更与草稿交给 [submitting-for-test](../submitting-for-test/SKILL.md)，在适用的交付、提测 Wiki 和回链通过后发表/复用单条记录，最后登记待测试。已评审后单独要求交付则走[直接提测流程](../submitting-for-test/references/direct-submission.md)，尊重当轮构建选择。明确需要上线时再进入 [going-live](../going-live/SKILL.md)。

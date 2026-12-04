@@ -34,8 +34,9 @@ It has no `VALIDATED` state, target/body fingerprint or write authority by itsel
 When submission is planned, replace placeholders with evidenced facts. A main
 entry's confirmed complete execution checklist may authorize that scoped
 completion and write; the consumer compares the exact validated draft to it
-without a routine second confirmation. Standalone submission still obtains
-its own exact-plan approval; this drafting skill remains read-only in either context.
+without a routine second confirmation. Standalone submission can also use the
+current execution request and its established context under the
+[submission authorization rules](../submitting-for-test/references/deployment-and-confirmation.md#consolidated-submission-authorization).
 
 ## Inputs
 
@@ -161,9 +162,8 @@ whether the page must be reused or created. On failure, return a concise
 blocker and no claimed final body.
 
 No input/output JSON, report file, runtime state, or recovery information is
-created. When called by `submitting-for-test`, the draft exists only in memory
-and is consumed under the main execution-checklist authority or the standalone
-submission's exact confirmation; drafting itself never authorizes a write.
+created. When called by `submitting-for-test`, the draft exists only in memory.
+The caller checks the exact draft against the authority for the current submission.
 
 ## Execution feedback
 

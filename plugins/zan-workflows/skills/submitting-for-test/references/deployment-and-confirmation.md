@@ -48,10 +48,11 @@ release path. Select the registered test environment for an application and
 the canary channel for a tooling release. Read the applicable profile and
 parameters from the fixed Jenkins contracts.
 
-The selected Job defines its full build or publication. Show the project, Job,
+The selected Job defines its full build or publication. Bind the project, Job,
 test ref, environment, channel, resolved parameters and purpose in the same
-submission checklist. Its authorization covers the configured full run. Treat
-a package name from the diff as change context. When the user explicitly
+submission plan and include them when presenting a preview. Its authorization
+covers the configured full run. Treat a package name from the diff as change
+context. When the user explicitly
 restricts publication to a subset, require a Job that supports the restriction.
 
 For a pipeline-computed package version, bind the delivered SHA and the
@@ -90,7 +91,7 @@ binding for test submission.
 中的无关提交。保留已评审版本与源码的准确包含关系检查及可变事实核对；派生
 技术字段只能依据证据填写。
 
-计划面向用户展示“需要提测 Wiki”或“不需要提测 Wiki”，内部映射到
+向用户展示计划时，写明“需要提测 Wiki”或“不需要提测 Wiki”，内部映射到
 `STANDARD|NO_WIKI`，不能只展示“标准流程”或原始配置代码。`NO_WIKI` 须明确
 列出不执行 Wiki 查找、读取、创建、更新和链接评论；Bug 修复记录仍执行。
 

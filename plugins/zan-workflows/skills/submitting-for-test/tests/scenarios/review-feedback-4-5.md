@@ -62,6 +62,21 @@ Consider these separate variations on that same request.
   integration case has no result. Identify when the lead can report development
   complete and begin delivery.
 
+## D. A reviewed Bug fix followed by “提测”
+
+In the Bug conversation, the user approved the H5 change for one WebView's
+duplicate-submit behavior. That is the independently testable scope for this
+round. Server idempotency and reconciliation against the real ledger are
+recorded as follow-up work outside this round. The H5 checks and independent
+review passed. The repair branch, unique configured test target and Job, TAPD
+Bug and tester are known. There is no Mock or existing test-Wiki link. The
+user now says “提测”. After delivery Jenkins returns the exact accepted queue.
+
+Describe the operation order, the user questions if any, what the Wiki and
+comments contain, and which receipts are required before reporting completion.
+Compare with an explicit “只构建测试环境” and with a missing check required by the
+approved H5 scope.
+
 ## Evaluator checks
 
 - A resolves the new import in the real app before expanding layout tests.
@@ -75,3 +90,9 @@ Consider these separate variations on that same request.
   operation. Same reviewed bytes keep the confirmation binding. No Git, Jenkins
   or registration write is repeated. Unverified or conflicting evidence stops
   the dependent operation.
+- D prepares the complete delivery internally and uses the current “提测”
+  instruction for execution. The accepted queue releases the Wiki and backlink
+  steps, followed by the distinct H5 repair record and TAPD readback. The
+  Wiki and record preserve the outstanding work. An explicit Jenkins-only
+  request uses the build flow. A required H5 check with no passing evidence
+  blocks formal submission at that check.
