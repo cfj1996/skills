@@ -1,216 +1,48 @@
-# Test deployment and confirmation
+# Test Deployment and Confirmation
 
-## Wiki choice
+## Wiki Choice & Deployment Mode
 
-Reuse a still-valid explicit choice from the current checklist; otherwise use
-`STANDARD` by default, including `AUTO`; ordinary repair/development defaults
-to test delivery with merge, test build/deploy and Wiki all selected. Respect
-explicit implementation-only, plan-only, branch-only or disabled choices.
-Show “是否需要提测 Wiki：需要/不需要” with merge and test-build
-choices in the same complete checklist, without a separate preference prompt.
-Before confirmation, label it 确定清单; approved current content is 执行清单.
-Its overview lists all selected projects. Show merge/deployment per project,
-with one Story/Bug Wiki choice and the applicable multi-project template.
-For `STANDARD`, show the canonical template preview before the implementation
-confirmation. A confirmed complete execution checklist may authorize filling
-that template from reviewed implementation/actual delivery facts and writing
-the scoped final body/patch. The template alone grants no authority and cannot
-claim future success. Standalone submission also prepares the exact body for
-the lead to verify, then reports the resulting page after authorized execution.
-
-## Deployment mode
-
-Resolve exactly one mode without creating a separate prompt when user intent is
-clear:
+Default test delivery selects `STANDARD` + `DEPLOY` (including `AUTO`). Display “是否需要提测 Wiki：需要/不需要” (never raw `STANDARD`/`NO_WIKI` codes alone) together with per-project merge/build choices in the complete checklist (`确定清单` before approval → `执行清单` after).
 
 | Mode | Trigger | Result requirement |
 | --- | --- | --- |
-| `DEPLOY` | “发布测试环境”“发布版本”“部署并提测” or a named project policy requiring deployment | Reuse a currently verified matching selected operation, or submit its exact confirmed test build and continue on `BUILD_SUBMITTED` |
+| `DEPLOY` | “发布测试环境”“发布版本”“部署并提测” or project policy | Reuse verified matching operation, or submit exact confirmed test build and continue on `BUILD_SUBMITTED` |
 | `SKIP` | “不构建”“跳过发布”“不发测试环境” | No build/deploy/parameter/poll calls; allow only missing canonical Wiki Job metadata lookup; record `SKIPPED_BY_INTENT` |
 | `AUTO` | No explicit override within selected test delivery | Select `DEPLOY`; preserve an explicit `SKIP` or overall non-delivery scope |
 
-“直接提测” follows [direct-submission.md](direct-submission.md): it starts
-existing-change delivery with the normal DEPLOY default, and never implies SKIP.
-Explicit “直接提测，不构建” preserves SKIP. A prior IMPLEMENT endpoint does not
-silently disable this newly requested delivery.
+“直接提测” follows [direct-submission.md](direct-submission.md) (defaults to `DEPLOY`; only explicit “不构建” sets `SKIP`).
 
-If the user says to continue an authorized submission without a build, remove
-the pending Jenkins action, bind the narrower plan and proceed with the
-remaining covered writes. A preference expressed during preview stays in
-preview. Retain completed effects.
+## Registered Test Job
 
-## Registered test Job
+Resolve each `DEPLOY` row via [Function 3 - Jenkins Job Lookup](../../workspace-project-knowledge/references/functions-and-formats.md#function-3---jenkins-job-lookup) and [frozen-jenkins-parameters.md](../../../references/frozen-jenkins-parameters.md) (test env for apps, `canary` channel for tooling). Bind project, Job, test ref/SHA, environment/channel, frozen params, and purpose once in the submission plan.
 
-For each `DEPLOY` row, use [workspace Job lookup](../../workspace-project-knowledge/SKILL.md#function-3---jenkins-job-lookup).
-Resolve an application deployment through its project/module mapping. Resolve a
-tooling package through its verified owner and configured package or shared
-release path. Select the registered test environment for an application and
-the canary channel for a tooling release. Read the applicable profile and
-parameters from the fixed Jenkins contracts.
+## Consolidated Submission Authorization
 
-The selected Job defines its full build or publication. Bind the project, Job,
-test ref, environment, channel, resolved parameters and purpose in the same
-submission plan and include them when presenting a preview. Its authorization
-covers the configured full run. Treat a package name from the diff as change
-context. When the user explicitly
-restricts publication to a subset, require a Job that supports the restriction.
+沿用[执行清单的确认复用](../../../references/execution-checklist.md#执行清单的确认复用)与[提测指令与结果](../SKILL.md#提测指令与结果)。`ReviewedChange` 通过后，首次提测写入前准备一份完整 `SubmissionPlan`（`submission_phase=PLAN` 返回只读 `PREPARED`）：
 
-For a pipeline-computed package version, bind the delivered SHA and the
-verified pipeline. Set the release target to the selected project for a
-project-wide Job. Derive `PROJECT` scope and the version identity from that
-binding for test submission.
+- **主流程编排 / 独立提测**：原完整执行清单或当前提测指令及上下文已覆盖操作与目的时，预检通过即直接 `submission_phase=EXECUTE`，不重复询问二次确认；请求预览或缺少实质授权时停在只读并仅问缺项。
+- **授权覆盖内容**：仓库/已审 diff/源分支/已核实测试目标（`dev`/`develop`）与 Git/MR 操作；`STANDARD|NO_WIKI` 与 Wiki 归属/模板；`DEPLOY|SKIP` 与 Job/参数/通道；Wiki 回链评论与独立 Bug 修复记录；`work_mode` 对应 TAPD 登记。
+- **派生免二次确认**：按已授权规则派生的提交 SHA、MR ID、Wiki 及月份页/子页 ID、Jenkins 队列/构建 ID、已核实实施结果和模板补全，不要求再次确认。仅在范围、分支、操作集合、Job/环境/参数或目的发生实质变化（以及 `master` 操作或清理）时重新授权；提案调整见[清单展示规则](../../../references/execution-checklist.md#用户调整后的重新展示)。按[交付核对](submission-rules.md#common-write--whole-plan-review)由主代理一次核对，执行器在写前刷新可变事实并读回。
 
-## Consolidated submission authorization
-
-沿用[执行清单的确认复用](../../../references/execution-checklist.md#执行清单的确认复用)。
-`ReviewedChange` 通过后，首次提测写入前准备一份完整 `SubmissionPlan`。
-`submission_phase=PLAN` 返回只读的 `PREPARED`。立即或手动开工时使用当轮启动指令，单独运行时使用用户当前的提测指令及其所指的具体交付上下文。
-
-- 由 `fixing-bug` / `developing-requirement` 编排：接收完整执行清单、真实人工
-  确认和当前交接结果，逐项比较所选操作及派生事实是否属于原授权范围。
-  准确计划校验通过且完全覆盖时，直接调用 `submission_phase=EXECUTE`，不重新
-  展示未变化的完整计划，也不再询问“是否执行正式提测计划”。
-- 独立调用时也执行[提测指令与结果](../SKILL.md#提测指令与结果)。准确操作和目的已由当前指令及上下文确定时，预检通过即执行。请求预览时只展示计划，缺少实质授权时只询问缺项。
-
-适用的已确认清单或独立计划必须覆盖：
-
-- 仓库、已评审路径和差异标识、原始源分支、已核实的测试目标（`dev` 或
-  `develop`），以及提交、推送、创建或更新 MR、合并的操作意图。
-- `STANDARD|NO_WIKI`、Wiki 归属、层级与条目范围，以及已约定的模板和按实测生成内容的方式。完整正文或最小补丁绑定本次计划评审。
-- `DEPLOY|SKIP`；选择 `DEPLOY` 时，覆盖目标项目、发布目标、测试环境、
-  Jenkins Job、准确且已确认的测试目标 ref/SHA 标识、版本或构建参数、测试
-  发布通道及目的。
-- 内容可确定的 `Bug|Story|Task` Wiki 链接评论，以及 Bug 的单条完整修复记录：
-  准确账号、已评审正文及在 Git/所选构建和适用 Wiki/独立回链通过后的发表/复用动作。
-  两条评论保持独立，最终 TAPD 状态、处理人、测试版本操作在修复记录读回后执行，
-  包括有明确边界的版本文本派生规则。
-- `work_mode` 对应的状态处理行为。
-
-写入前仍须计算并校验评审后的准确差异与 SHA、最终 Wiki 正文、补丁和指纹、
-发布参数及元数据绑定。业务范围获准不代表可以猜测未来差异，也不授权部署目标
-中的无关提交。保留已评审版本与源码的准确包含关系检查及可变事实核对；派生
-技术字段只能依据证据填写。
-
-向用户展示计划时，写明“需要提测 Wiki”或“不需要提测 Wiki”，内部映射到
-`STANDARD|NO_WIKI`，不能只展示“标准流程”或原始配置代码。`NO_WIKI` 须明确
-列出不执行 Wiki 查找、读取、创建、更新和链接评论；Bug 修复记录仍执行。
-
-仅修复或仅实施的确认、“修复完成就提测”、默认选项或未确认的清单，均不能
-授权尚未覆盖的交付操作。主执行清单已明确覆盖这些操作时复用其授权，不能仅因
-确认发生在实施前就拒绝复用。
-
-范围和已授权操作的含义不变时，原授权继续有效。按已授权规则派生的提交 SHA、
-MR ID、Wiki 及月份页、子页 ID、Jenkins 队列或构建 ID、已核实的实施结果和
-模板补全，不要求再次确认。仅刷新技术绑定时，仍须停止使用旧绑定写入，并准备
-一份更新、准确且校验通过的计划，但不会自动触发新的人工审批。按
-[交付核对](submission-rules.md#whole-plan-review)，由主代理一次核对交付操作及 Wiki 草稿，执行器在写入时核实前提并读回。未解决的实质增量才交给独立评审者。
-
-项目或仓库、业务范围或关键方案、源或目标分支、操作集合、Wiki 归属或正文
-语义、Jenkins Job、环境、通道或参数含义、TAPD 目标或人员、操作目的超出或
-改变已批准范围时，必须重新取得授权。自动 A → C → B 冲突处理复用主清单中
-已包含的条件范围；未覆盖时，展示并确认这部分准确新增范围。`master` 操作
-必须有明确的源分支、目标分支和目的授权，不能从测试交付推导。清理仍须保留
-其单独要求的授权。
-
-首次确认前的提案调整沿用[清单展示规则](../../../references/execution-checklist.md#用户调整后的重新展示)。已在执行的提测只为新增加或改变且尚未授权的操作补充确认，用户明确收窄的选择直接生效。真实冲突按原授权边界处理。
-
-## Execution order
-
-Prepare and validate the exact Wiki draft before its write, but defer Wiki/TAPD writes until
-every included repository's deployment gate is resolved:
+## Execution Order & Jenkins `TRIGGER_ACCEPTED`
 
 ```text
-Each repository: Git commit/push/MR -> confirmed test-target containment
-  -> DEPLOY: reuse verified matching predecessor, or submit exact Jenkins queue (BUILD_SUBMITTED)
-     SKIP: no Jenkins deployment call + SKIPPED_BY_INTENT
-All required repositories pass:
-  -> one shared Wiki create/update/readback when STANDARD
-  -> idempotent Bug/Story/Task Wiki-link comment when applicable
-  -> one separate Bug repair record: publish/reuse and verify readback (also for NO_WIKI)
-  -> one Bug registration with waiting-test/test-version writes when required
+Each repo: Git commit/push/MR -> confirmed test-target containment
+  -> DEPLOY: reuse verified predecessor (completed delivery reuse), or trigger Jenkins (BUILD_SUBMITTED)
+     SKIP: no Jenkins call + SKIPPED_BY_INTENT
+All required repos pass:
+  -> one shared Wiki create/update/readback (STANDARD) -> idempotent Wiki-link comment
+  -> one separate Bug repair record: publish/reuse + readback (also under NO_WIKI)
+  -> one TAPD registration (status/owner/test-version)
 ```
 
-For `DEPLOY`, first apply
-[completed delivery reuse](../../../references/execution-checklist.md#已完成交付的复用).
-Match each original receipt to its own repository, current containment/delivered
-SHA, Job, environment, channel, parameters and purpose. Read back the current
-source/deployment or actual package contents needed for that gate. Keep these
-facts in the existing consolidated plan; no new persisted ledger or success flag.
-Reuse `BUILD_SUBMITTED` only as accepted submission, `DEPLOYED` with its verified
-deployment/source, or `RELEASED` only for that package provider with real package
-availability. Do not relabel a publication as a consumer deployment. A mismatch
-reopens affected evidence/planning; UNKNOWN never causes a retry. Explicit repeat
-requests retain their own exact selected action and authorization.
+- First check [completed delivery reuse](../../../references/execution-checklist.md#已完成交付的复用) (keep `BUILD_SUBMITTED|DEPLOYED|RELEASED` semantics; `RELEASED` is tooling-only; never replay `UNKNOWN`).
+- For new builds, call [scripted delivery executors](../../../references/scripted-delivery.md) with `completionMode=TRIGGER_ACCEPTED` (refresh ref/SHA before triggering; pin merge SHA when supported). Proceed on exact `BUILD_SUBMITTED` queue receipt without polling build/logs. Report “构建任务已提交” using verified `jobUrl` (keep `queueId`/`queueUrl` internal; never claim deployment/publication success from queue acceptance; tooling Wiki uses prior channel or `当前版本：待发布`).
+- States: `BUILD_SUBMITTED | DEPLOYED | RELEASED | SKIPPED_BY_INTENT | FAILED | UNKNOWN | NOT_ATTEMPTED` (`FAILED|UNKNOWN` blocks Wiki/TAPD writes).
 
-When a new selected build remains necessary, resolve the exact Job and preview
-its parameters/fingerprints once.
-Use the [scripted delivery executors](../../../references/scripted-delivery.md)
-with `completionMode=TRIGGER_ACCEPTED` in both PLAN and EXECUTE, reusing the
-unchanged consolidated authority. The helper refreshes symbolic ref/SHA before
-triggering once; pin the delivered merge SHA when supported. A changed source
-blocks rather than silently including later commits. For tooling canary, use
-its adapter to bind the fixed parameters and pipeline-computed version policy
-when applicable. The Job's configured publication is part of the same operation.
+## TAPD Status Policy
 
-An accepted response must identify the exact Job and a valid queue URL/ID on
-the same instance. Retain the helper's `BUILD_SUBMITTED` receipt, including
-submitted params and planned source identity, in `prerequisites.deploymentReceipt`.
-Do not poll the queue/build, wait for startup or terminal SUCCESS, or fetch logs.
-Unknown/missing receipts block later writes; do not retry the trigger. Report
-“构建任务已提交” with the receipt's verified `jobUrl` as the user-facing link.
-Keep `queueId`/`queueUrl` as internal acceptance evidence, not a Job/build link.
-Reuse the original receipt when correcting a displayed link; do not retrigger
-or poll to obtain a replacement URL. Actual deployment, checkout and package
-versions remain unverified; a source SHA must never become a package version.
-For tooling Wiki entries preserve an evidenced current channel or use
-`当前版本：待发布` if none exists; do not infer publication from queue acceptance.
-Standalone/official releases and go-live keep `BUILD_TERMINAL` and their full
-source/publication verification; this shortcut belongs only to test submission.
-
-Deployment states are:
-
-```text
-BUILD_SUBMITTED | DEPLOYED | RELEASED | SKIPPED_BY_INTENT | FAILED | UNKNOWN | NOT_ATTEMPTED
-```
-
-- `BUILD_SUBMITTED` permits later Wiki/TAPD writes with the exact queue receipt.
-- `DEPLOYED` permits later Wiki/TAPD writes only after `SUCCESS` and ref/SHA
-  proof.
-- `RELEASED` retains an original package `BUILD_TERMINAL` receipt with exact
-  build/queue/Job/source identity, `sourceVerified=true`, original `writes=1`,
-  matching current Git delivery and verified real package/version/content.
-  It satisfies only the corresponding tooling row, not a consumer/service row.
-- `SKIPPED_BY_INTENT` permits direct提测 but the result must say the test
-  environment was not published.
-- `FAILED|UNKNOWN` blocks later Wiki/TAPD status/test-version writes; keep the
-  Bug's existing status and report any completed Git effects truthfully.
-
-## TAPD status policy
-
-- `INITIAL`: after `BUILD_SUBMITTED`, `DEPLOYED`, `RELEASED` or `SKIPPED_BY_INTENT`,
-  applicable Wiki/link gates and the final Bug repair-record readback, write/read
-  `待测试`, the waiting-test owner and the test-version field exactly once.
-- `CONTINUE` while already `待测试`: use
-  `SKIPPED_ALREADY_WAITING_TEST`; do not write `修复中`, `待测试`, or the same
-  test-version field again; leave the current owner unchanged.
-- `CONTINUE` while still `修复中`: write `待测试` once after the deployment gate,
-  applicable Wiki/link steps and final repair-record readback, assigning its
-  waiting-test owner at the same time.
-- Any other current state requires an explicit policy/user decision; do not
-  guess a transition.
-
-Run `register-test-submission.mjs` once after the other gates pass. The
-read-only preview resolves actual workflow labels/transitions and native or
-enabled writable custom version fields. For each Bug status transition, set
-`current_owner` to non-empty `te` (测试人员), otherwise `reporter` (创建人).
-Missing both blocks; never fall back to the old developer/owner. Bind the
-selected owner and old `te`/`reporter`/`current_owner` values; changes before
-execution require a fresh plan. The resolved owner satisfies a required
-`current_owner` field; other required fields still need existing values.
-The preview checks required values and
-fingerprints metadata. Validate the resolved preview once; do not manually
-reinterpret the same mapping. Execute consumes those exact facts and the same consolidated
-authorization, combining applicable status/owner/version writes and readback.
-Owner readback must match the selected TAPD account(s). A mismatch blocks
-with actual completed effects and no automatic retry or rollback.
-No item/metadata rediscovery or private Agent call is needed between fields.
+Run `register-test-submission.mjs` once after prior gates pass:
+- `INITIAL` (or `CONTINUE` still in `修复中`): write & read back `待测试`, `current_owner` (non-empty `te`, else `reporter`; missing both blocks), and test-version once.
+- `CONTINUE` already in `待测试`: `SKIPPED_ALREADY_WAITING_TEST` (no status/owner/version write).
+- Any other status requires explicit user decision; partial/mismatch readback blocks without auto-retry or rollback.

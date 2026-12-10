@@ -10,11 +10,11 @@ model and reasoning effort unset for the runtime's default assignment.
 
 ## Profiles
 
-| Profile | Model | Reasoning | Use |
-| --- | --- | --- | --- |
-| `CRITICAL` | `gpt-5.6-sol` | `high` | Ambiguous multi-step decisions, code changes/review, external writes, branch safety, and master/develop merge workflows |
-| `BALANCED` | `gpt-5.6-terra` | `medium` | Read-heavy discovery, structured synthesis, deterministic drafting, and bounded context retrieval |
-| `FAST` | `gpt-5.6-luna` | `low` | Narrow, repeatable identity/token lookups with explicit inputs and deterministic output |
+| Profile | Codex Model | Reasoning | Antigravity Subagent Model | Use |
+| --- | --- | --- | --- | --- |
+| `CRITICAL` | `gpt-5.6-sol` | `high` | `inherit` (or `pro`) | Ambiguous multi-step decisions, code changes/review, external writes, branch safety, and master/develop merge workflows |
+| `BALANCED` | `gpt-5.6-terra` | `medium` | `inherit` (or `flash`) | Read-heavy discovery, structured synthesis, deterministic drafting, and bounded context retrieval |
+| `FAST` | `gpt-5.6-luna` | `low` | `flash` (or `flash_lite`) | Narrow, repeatable identity/token lookups with explicit inputs and deterministic output |
 
 If a configured model is unavailable, inherit the parent model and preserve the
 same safety/validation gates. Never lower a required authorization or evidence

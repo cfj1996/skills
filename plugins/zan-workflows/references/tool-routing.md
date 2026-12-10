@@ -21,6 +21,8 @@
 | 项目知识 | `workspace-project-knowledge` 统一入口 | 内部优先 `graphify-hub` MCP，只读检索；不可用、未覆盖或不足时回退本地集中知识 |
 | 本地 Git | `git` CLI | status、diff、fetch、branch、commit、push、包含性校验 |
 
+> **Antigravity 宿主前缀映射**：在 Antigravity 中插件 MCP 工具会带 `zan-workflows_` 前缀（如 `zan-workflows_tapd-mcp`、`zan-workflows_gitlab-mcp`、`zan-workflows_jenkins-mcp`、`zan-workflows_yapi-mcp`、`zan-workflows_graphify-hub`），与上表无前缀名称等价，均属专用 MCP，不得因带前缀而误判缺失。
+
 本地 Git CLI 不替代 GitLab MCP 的 MR/审批/合并能力；GitLab MCP 也不替代本地源码 diff 和 commit。
 
 ## TAPD 图片与附件读取
@@ -50,7 +52,9 @@ TAPD MCP 0.0.4 起提供的 `download_workitem_files(workspace_id, entry_type, e
 
 需求或 Bug 正文、TAPD Wiki 用 `tapd-mcp` 读取。用户要求看原型，或本轮布局、交互、复现仍需从页面取证时，才使用浏览器；已有证据足以回答时不因正文含链接而预开页面。
 
-- 首次读取原型时，用户指定了浏览器或标签就使用指定目标，否则默认使用 **Codex in-app Browser（`iab`）**。只在选定浏览器内查找目标，外部 Chrome 中碰巧开着同一地址不改变默认选择。本轮已发起的开页按下方中断恢复规则接续。in-app 不可用时报告具体缺口，保留已有证据。
+- 首次读取原型时，用户指定了浏览器或标签就使用指定目标：
+  - **Antigravity 宿主**：直接委派内置 **`browser` subagent**（`invoke_subagent`），同站点/同标签页续接用 `send_message` 复用已有 browser subagent 会话。
+  - **Codex 宿主**：默认使用 **Codex in-app Browser（`iab`）**。只在选定浏览器内查找目标，外部 Chrome 中碰巧开着同一地址不改变默认选择。本轮已发起的开页按下方中断恢复规则接续。in-app 不可用时报告具体缺口，保留已有证据。
 - 在所选浏览器中按已知标签 ID 或规范化后的完整地址（保留 query/hash）接回目标。使用 CUA 时，查到的 in-app 标签用 `cua.getTab(id, {browser: "iab"})` 接回。确认该浏览器没有目标页时才用 `cua.createBrowserTab("iab", url, {visible: true})` 打开。仅按 URL 调用 `getBrowser` 不能固定浏览器。用户指定 DevTools 时用 `list_pages` 和 `select_page` 接回已有页。
 - 取得标签后直接读页面状态；遇到「进入原型」封面就在同一页进入，再读取与本轮有关的实际内容。开页单独取结果，不与仓库检索等无关调用共用一个必须全部结束才返回的等待；工具支持时给导航设短超时（默认 30 秒）。返回了标签或看到封面，都还不算读过原型。
 - 开页超时、中止或未返回 ID，不能推断页面没打开。先用原浏览器的页列表找回并接管目标页；另一工具列表里没有它不能证明原页不存在。只有前一次开页已结束且确认原页不存在或已关闭时，才可补开一次。如果仍在执行、无法确认或无法接管，说明缺少哪项页面证据，继续不依赖它的工作，不轮询或盲开第二页。

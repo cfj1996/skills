@@ -62,6 +62,8 @@ and the helper's `input` object. Read its response before sending the next
 line through the same process. Input names match the exported helpers,
 including the Wiki helper's parsed camelCase inputs.
 
+> **Antigravity 宿主提示**：Antigravity 的 `run_command` 每次调用为独立新 shell。对于单次只读采集或已授权单请求连续提测，优先使用一次 `<<'JSONL'` 管道传入请求行与 `{"id":"finish","action":"finish","phase":"PLAN","input":{}}`（EOF 自动收尾退出）；仅在多步交互依赖上一步输出时，启动后台任务并用 `manage_task(send_input)` 逐行写入。
+
 PLAN overrides input `execute=true`. EXECUTE needs the startup capability
 flag plus exact current-plan `confirmed=true`; the flag is not business
 authorization. Closeout and Job lookup reject EXECUTE. Requests run sequentially; a failed

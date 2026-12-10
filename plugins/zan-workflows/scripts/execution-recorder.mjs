@@ -103,7 +103,7 @@ export function pluginIdentity(root = pluginRoot) {
     for (const entry of fs.readdirSync(path, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))) {
       if (['tests', 'node_modules', '.git', '__pycache__'].includes(entry.name)) continue;
       if (entry.name === '.env' || entry.name.startsWith('.env.') || entry.name === 'credentials.json') continue;
-      if (path === root && !['.codex-plugin', '.mcp.json', '.app.json', 'plugin.json',
+      if (path === root && !['.codex-plugin', '.mcp.json', '.app.json', 'plugin.json', 'mcp_config.json', 'hooks.json',
         'skills', 'scripts', 'references', 'hooks', 'assets', 'README.md'].includes(entry.name)) continue;
       const full = join(path, entry.name);
       if (entry.isSymbolicLink()) throw new Error('插件指纹不支持符号链接');
@@ -117,7 +117,8 @@ export function pluginIdentity(root = pluginRoot) {
     }
   };
   walk(root);
-  const manifest = readPrivateJson(join(root, '.codex-plugin/plugin.json'));
+  const codexManifest = join(root, '.codex-plugin/plugin.json');
+  const manifest = readPrivateJson(fs.existsSync(codexManifest) ? codexManifest : join(root, 'plugin.json'));
   return { name: 'zan-workflows', version: redactText(manifest.version, 100), fingerprint: digest.digest('hex') };
 }
 

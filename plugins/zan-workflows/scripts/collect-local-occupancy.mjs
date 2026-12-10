@@ -72,7 +72,10 @@ export async function collectLocalOccupancy(resources, input, io = {}) {
   const [tasks, processes] = await Promise.allSettled([
     (io.readTasks || readCodexTasks)(resources, input.repositoryPath, io), (io.readProcesses || readProcessFiles)(io),
   ]);
-  const taskData = tasks.status === 'fulfilled' ? tasks.value : { complete: false, records: [], source: 'tasks-unavailable' };
+  const isAntigravityHost = Boolean(process.env.ANTIGRAVITY_LS_ADDRESS || process.env.ANTIGRAVITY_CSRF_TOKEN);
+  const taskData = tasks.status === 'fulfilled'
+    ? tasks.value
+    : { complete: false, records: [], source: isAntigravityHost ? 'antigravity-tasks-unavailable' : 'tasks-unavailable' };
   const processData = processes.status === 'fulfilled' ? processes.value : { complete: false, records: [], source: 'processes-unavailable' };
   // Resolve aliases once per distinct observed path, without reading any file content.
   const paths = new Map();
