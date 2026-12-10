@@ -18,7 +18,7 @@ read-back `LINKED|ALREADY_LINKED` result for the exact item/Wiki, do not invoke
 this skill again.
 
 Read [contracts.md](references/contracts.md),
-[acceptance-scenarios.md](references/acceptance-scenarios.md), and the shared
+[acceptance-scenarios.md](tests/scenarios/acceptance-scenarios.md), and the shared
 [tool-routing policy](../../references/tool-routing.md) before any write. All
 TAPD item, comment, and Wiki reads/writes use `tapd-mcp`; browser automation is
 not a fallback.

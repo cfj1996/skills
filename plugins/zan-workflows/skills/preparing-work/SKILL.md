@@ -19,7 +19,7 @@ Reuse already verified project rules. Read the [tool-routing policy](../../refer
 for the external operation in use. Fetch
 TAPD through `tapd-mcp`; do not open a browser merely because a TAPD page is available.
 When a prototype is needed, [reuse the target tab](../../references/tool-routing.md#原型读取与标签页复用) and pass on what was actually observed.
-Read [acceptance-scenarios.md](references/acceptance-scenarios.md) only for an
+Read [acceptance-scenarios.md](tests/scenarios/acceptance-scenarios.md) only for an
 ambiguous case or regression check.
 Reuse the same [execution context](../executing-tapd-plan/references/execution-context.md)
 and confirmed scope. For a new Story or Bug, return preflight facts to
@@ -34,7 +34,7 @@ history. Fetch remote refs once for the preflight and refresh them only before
 branch creation or after an observed change. The read-only preflight and later
 authorized handoff reuse the same evidence set; the second pass checks only
 mutable facts and confirmation binding.
-Use [one read-only collection](../../references/scripted-delivery.md#开发前的只读采集)
+Use [one read-only collection](../../references/scripted-delivery/collect-and-session.md#开发前的只读采集)
 when the intake actually lacks several shared item/branch facts. A COLLECTED result
 has no authority to edit code or create a branch. An outdated tracking ref still needs
 refresh; scope, remote base, working location and authorization must be verified.

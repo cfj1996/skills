@@ -7,7 +7,11 @@ FIXING = (SKILLS / "fixing-bug/SKILL.md").read_text()
 PREPARING = (SKILLS / "preparing-work/SKILL.md").read_text()
 BRANCH_RULES = (SKILLS / "preparing-work/references/collection-and-branch.md").read_text()
 IMPLEMENTING = (SKILLS / "implementing-work/SKILL.md").read_text()
-SUBMITTING = (SKILLS / "submitting-for-test/SKILL.md").read_text()
+SUBMITTING = (
+    (SKILLS / "submitting-for-test/SKILL.md").read_text()
+    + "\n"
+    + (SKILLS / "submitting-for-test/references/execution-procedure.md").read_text()
+)
 DEPLOYMENT = (SKILLS / "submitting-for-test/references/deployment-and-confirmation.md").read_text()
 GOING_LIVE = (SKILLS / "going-live/SKILL.md").read_text()
 

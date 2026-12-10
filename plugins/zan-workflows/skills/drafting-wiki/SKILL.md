@@ -18,7 +18,7 @@ Read [contracts.md](references/contracts.md),
 [change consistency](../../references/change-consistency.md),
 [wiki-template.md](references/wiki-template.md), plus the shared
 [tool-routing policy](../../references/tool-routing.md) before drafting. Read
-[acceptance-scenarios.md](references/acceptance-scenarios.md) only for a disputed
+[acceptance-scenarios.md](tests/scenarios/acceptance-scenarios.md) only for a disputed
 edge case or regression check. TAPD
 and Wiki reads use `tapd-mcp`; browser automation is not a discovery fallback.
 

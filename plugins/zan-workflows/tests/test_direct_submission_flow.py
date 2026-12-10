@@ -87,7 +87,7 @@ class DirectSubmissionFlowTests(unittest.TestCase):
         self.assertIn('没有已发表评论不是缺口', record)
         self.assertIn('适用 Wiki/独立回链之后、TAPD 登记之前', record)
         self.assertIn('不追加另一条完整记录', record)
-        skill = read('skills/submitting-for-test/SKILL.md')
+        skill = read('skills/submitting-for-test/SKILL.md') + '\n' + read('skills/submitting-for-test/references/execution-procedure.md')
         step = skill.split('9. For a Bug only', 1)[1].split('10. After all required', 1)[0]
         self.assertIn('NO_WIKI skips only Wiki/link steps, not this record', step)
         self.assertIn('unknown effect blocks registration', step)
@@ -105,7 +105,7 @@ class DirectSubmissionFlowTests(unittest.TestCase):
         self.assertNotIn('start/completion records', '\n'.join(prompts))
 
     def test_existing_delivery_is_verified_without_committing_a_disabled_merge(self):
-        skill = read('skills/submitting-for-test/SKILL.md')
+        skill = read('skills/submitting-for-test/SKILL.md') + '\n' + read('skills/submitting-for-test/references/execution-procedure.md')
         git_step = skill.split('6. For each repository', 1)[1].split('7. Resolve', 1)[0]
         self.assertLess(git_step.index('CONTAINMENT_ONLY'), git_step.index('Commit/push through local Git'))
         self.assertIn('with no uncommitted delivery delta', git_step)

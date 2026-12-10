@@ -13,7 +13,11 @@ DRAFTING_RULES = (
 DRAFTING_CONTRACT = (
     PLUGIN_ROOT / "skills/drafting-wiki/references/contracts.md"
 ).read_text()
-SUBMITTING = (PLUGIN_ROOT / "skills/submitting-for-test/SKILL.md").read_text()
+SUBMITTING = (
+    (PLUGIN_ROOT / "skills/submitting-for-test/SKILL.md").read_text()
+    + "\n"
+    + (PLUGIN_ROOT / "skills/submitting-for-test/references/execution-procedure.md").read_text()
+)
 SUBMISSION_RULES = (
     PLUGIN_ROOT / "skills/submitting-for-test/references/submission-rules.md"
 ).read_text()
