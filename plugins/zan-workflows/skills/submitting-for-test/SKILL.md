@@ -66,7 +66,11 @@ Use the [same checklist](../../references/execution-checklist.md#围绕同一清
 as the shared scope/authority source; this phase derives exact technical inputs,
 not another business plan. A precursor output or partial provider review cannot
 replace the required complete reviewed set for formal submission.
-An immediate or manually started execution Wiki is an orchestrated handoff. Its current start instruction incorporates its verified branch, purpose and selected Git, Wiki and Jenkins operations. Follow the [execution context](../executing-tapd-plan/references/execution-context.md) for automatic delivery.
+A confirmed in-chat repair proposal or a started execution Wiki can authorize
+an orchestrated handoff. Reuse its current confirmation of the verified branch,
+purpose and selected Git, test Wiki and Jenkins operations. Carry the Wiki's
+START binding when the execution used a saved TAPD Plan. Follow the
+[execution context](../executing-tapd-plan/references/execution-context.md).
 Reuse the checklist's current explicit choices. Without overrides, resolve
 `STANDARD` and `DEPLOY` by default, including incoming `AUTO`: merge to the
 verified test target, build/deploy its test environment and include Wiki.
@@ -120,6 +124,8 @@ deployment target); unchanged skill text, knowledge files and unrelated
 history do not need another read. Batch independent read-only checks, then
 stop on the first actual mismatch. Never rerun the full Wiki discovery after
 the exact target was identified in `PLAN`.
+
+从正式 Plan 提测时，传已启动的 `tapdPlan`，核对所选功能的[视觉验收回执](../collecting-requirements/references/wiki-storage.md#视觉验收回执)。回执可从记录子页读回，也可按仓库随已审交付清单交接。当前计划、已审代码和所有适用视觉 TC 的通过结果匹配后，才进行 Git 或测试构建交付。
 
 ## Direct submission after developer inspection
 
@@ -220,7 +226,7 @@ complete the whole selected requirement. Story/Task registration uses only its
 explicit applicable version policy, never Bug status/owner or automatic Task done.
 
 Each source is the original `feature/*` or `fixbug/*` branch. Reuse its
-upstream verified and confirmed test target (`dev` or `develop`). For a
+upstream verified and confirmed test target. For a
 standalone invocation, resolve the actual test branch from project policy and
 remote refs before displaying the plan. If both names exist without an
 authoritative selection, report that gap; never choose by alias. Carry that
@@ -306,7 +312,7 @@ and implementation evidence. The executors verify writes and read back their res
 6. For each repository, if already delivered or merge is explicitly disabled,
    first ensure every reviewed change is committed in the bound source SHA,
    with no uncommitted delivery delta. Run merge read-only in `CONTAINMENT_ONLY`
-   with that SHA and exact dev/develop target; require `VERIFIED`,
+   with that SHA and the exact confirmed test target; require `VERIFIED`,
    `operation=VERIFY_CONTAINMENT_ONLY`, containment and zero writes. Use its
    delivered target revision without requiring an MR or claiming a merge.
    Uncommitted, missing or unknown containment blocks before any commit/push;

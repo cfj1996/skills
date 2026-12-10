@@ -38,7 +38,6 @@ class ModelRoutingTests(unittest.TestCase):
             "going-live": "CRITICAL",
             "linking-tapd-wiki": "CRITICAL",
             "drafting-wiki": "BALANCED",
-            "writing-plans": "BALANCED",
             "workspace-project-knowledge": "BALANCED",
             "project-memory-context": "BALANCED",
             "login-token-workflow": "FAST",

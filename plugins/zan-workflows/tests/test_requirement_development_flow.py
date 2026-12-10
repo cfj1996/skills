@@ -14,6 +14,8 @@ class RequirementDevelopmentFlowTests(unittest.TestCase):
                      "USER_NAME", "git config user.name", "本机用户名", "Asia/Shanghai",
                      "git check-ref-format --branch", "git switch --no-track -c"]:
             self.assertIn(rule, BRANCH)
+        self.assertIn("已核实的远端默认分支及其最新 SHA", SKILL)
+        self.assertIn("记录准确的远端 ref/SHA", BRANCH)
         self.assertIn("CONTINUE 复用已证实原分支", BRANCH)
         self.assertIn("feature/alice.0918.1080800.供应商分账限制", BRANCH)
         self.assertNotIn("feature/cfj.", SKILL + BRANCH)
@@ -21,7 +23,7 @@ class RequirementDevelopmentFlowTests(unittest.TestCase):
 
     def test_project_and_task_writers_are_retired_at_every_skill_entry(self):
         self.assertFalse((SKILLS / "breaking-down-requirement").exists())
-        self.assertFalse((SKILLS / "writing-plans/assets/page-delivery-plan-template.md").exists())
+        self.assertFalse(any(SKILLS.glob("*/assets/page-delivery-plan-template.md")))
         manifest = (PLUGIN_ROOT / ".codex-plugin/plugin.json").read_text()
         for entry in [manifest, *(f.read_text() for f in SKILLS.glob("*/SKILL.md"))]:
             self.assertNotRegex(entry, r"\bcreate_tasks?\b|phase=PLAN_WRITE|\$breaking-down-requirement")

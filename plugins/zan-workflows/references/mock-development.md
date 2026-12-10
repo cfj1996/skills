@@ -2,9 +2,9 @@
 
 本规范适用于已接入 Query / Query Contract 和未接入的项目。统一行为、记录和退出要求，
 实现绑定沿用项目实际能力；不因页面任务强制安装插件、迁移请求体系或
-建设全局 Mock 平台。正式记录使用[评审模型](../skills/writing-plans/references/page-review-standard.md)
-的 `mockModules`，与[外部数据与依赖](external-data-dependencies.md)及原 Plan
-关联；无正式 Plan 时在原执行摘要中表达，不增加台账。
+建设全局 Mock 平台。正式记录将本规范定义的 `mockModules` 清单与
+[外部数据与依赖](external-data-dependencies.md)及原 Plan 关联。
+无正式 Plan 时在原执行摘要中记录。
 
 ## 默认范围与页面边界
 
@@ -18,8 +18,7 @@
   默认不新增 Mock 横幅、说明模块、状态标签、场景选择器、重置按钮，也不因
   Mock 改写成功提示或导出文件名。用户明确要求页面调试入口时才按其范围实现。
 - 通过代码/配置声明、开发日志和 Plan/交接识别模拟来源、命中操作和仍然真实
-  调用的边界；无需把这些工程信息显示在业务页面。Plan 评审面板和提测记录
-  仍应如实说明 Mock 范围，它们不属于产品页面。
+  调用的边界。Plan 评审稿和提测记录应如实说明 Mock 范围。
 - 分支按真实需求/功能命名，默认不附加 Mock、演示等阶段后缀，也不为 Mock
   阶段另建分支。已有固定分支继续使用，不为统一命名自动改名；正式接入续接
   同一需求分支、Task 和 Plan。用户明确指定的工作位置或命名例外按原规则处理。
@@ -79,7 +78,7 @@ Mock 的接入和拆除均限定在数据访问边界与开发配置中：
 
 契约未知时不猜 method、URL、参数位置、DTO、类型、传输枚举、鉴权或
 状态码，不为启动 HTTP Mock 随手生成 OpenAPI。Draft 必须同时满足
-[契约阶段门禁](../skills/writing-plans/references/api-contract-stages.md)，包括
+[契约阶段门禁](api-contract-stages.md)，包括
 机器事实已确认、项目产物路径规则和可追踪关联。
 
 以上契约条件适用于所有接入状态。使用 Query 本身不产生后端契约；机器事实
@@ -138,6 +137,10 @@ Mock 的接入和拆除均限定在数据访问边界与开发配置中：
 每个 Mock 模块使用稳定 `MOCK-*` 编号及机器可识别的 `MOCK_ONLY` 标识。
 在数据层代码/配置、Plan/摘要和交接中关联同一编号；记录功能和 Task 范围、路径、
 实现方式、场景、开启方式、真实请求边界、退出条件、验证局限和授权证据。
+交付清单的 `status` 填 `active` 或 `retired`，`mode` 填 `function-data`、
+`http-contract` 或 `managed-draft`。`paths` 使用仓库相对路径。
+标记 `retired` 时，在 `exitEvidenceRefs` 引用真实替换、Mock 移除或构建排除及退出验证的证据。
+
 内置检查器支持以下明确声明；普通页面显示文字或检测代码中的标识字符串
 不是 Mock 模块声明：
 

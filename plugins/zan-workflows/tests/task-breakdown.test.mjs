@@ -1,13 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
-import { readFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { readTaskResults } from '../scripts/task-readback/read-task-results.mjs';
 
 const require = createRequire(import.meta.url);
 const { estimateHours, fingerprintProposal, fingerprintEstimate, fingerprintTaskWork, validateTaskBreakdown, validateConfirmation, validateTaskReadbacks, validatePlanTaskBindings } = require('../scripts/task-readback/validate-task-breakdown.js');
-const { validatePagePlanModel } = require('../skills/writing-plans/scripts/validate-page-plan.js');
 
 // Simulated independent receipts are test fixtures, never production evidence.
 function reviewed(input) {
@@ -98,12 +96,14 @@ test('a failed exact Task read preserves the sibling readback and both known IDs
   assert.match(result.issues[0].message, /503/); assert.deepEqual(result.missingKeys, []);
 });
 function model() {
-  const value = JSON.parse(readFileSync(new URL('../skills/writing-plans/tests/fixtures/page-plan-model.json', import.meta.url), 'utf8'));
-  value.deliveryUnit.key = 'login';
-  value.taskBreakdown = binding();
-  value.tapdRequirement = structuredClone(value.taskBreakdown.proposal.requirement);
-  value.tasks[0].tapdTaskKey = 'DT-001';
-  return value;
+  const taskBreakdown = binding();
+  return {
+    deliveryUnit: { key: taskBreakdown.deliveryUnitKey },
+    features: [{ id: 'F-001' }],
+    tasks: [{ id: 'T-001', featureRefs: ['F-001'], tapdTaskKey: 'DT-001' }],
+    tapdRequirement: structuredClone(taskBreakdown.proposal.requirement),
+    taskBreakdown,
+  };
 }
 const messages = result => result.errors.map(error => error.message).join('\n');
 
@@ -130,7 +130,7 @@ test('field decimal precision never permits fractional final hours in proposals,
     assert.equal(validateTaskReadbacks(input, records(input)).valid, false);
     const value = model();
     value.taskBreakdown = binding(input);
-    assert.equal(validatePagePlanModel(value).valid, false);
+    assert.equal(validatePlanTaskBindings(value).valid, false);
 
     input.tasks[0].estimate.hours = 2;
     assert.equal(validateTaskBreakdown(input).valid, false);
@@ -243,9 +243,9 @@ test('partial, duplicated, mismatched or ambiguous readbacks cannot become TASKS
 
 test('Plan validator consumes the same proposal/readbacks and supports direct non-TAPD Plans', () => {
   const value = model();
-  assert.deepEqual(validatePagePlanModel(value), { valid: true, errors: [] });
+  assert.deepEqual(validatePlanTaskBindings(value), { valid: true, errors: [] });
   delete value.taskBreakdown; delete value.tapdRequirement; delete value.tasks[0].tapdTaskKey;
-  assert.deepEqual(validatePagePlanModel(value), { valid: true, errors: [] });
+  assert.deepEqual(validatePlanTaskBindings(value), { valid: true, errors: [] });
 });
 
 test('one TAPD Task can own multiple Plan steps without multiplying its estimate', () => {
@@ -306,24 +306,22 @@ test('missing links, changed snapshots, foreign modules/projects and uncovered f
     m => { m.taskBreakdown.records[0].readback.id = 'other-task'; },
     m => { m.tapdRequirement.id = 'other-story'; },
   ]) {
-    const value = model(); change(value); assert.equal(validatePagePlanModel(value).valid, false);
+    const value = model(); change(value); assert.equal(validatePlanTaskBindings(value).valid, false);
   }
 });
 
 test('staged TAPD Plans can retain proposals, while implementation requires readbacks and task ownership', () => {
   const value = model();
   delete value.taskBreakdown;
-  assert.equal(validatePagePlanModel(value).valid, true);
-  value.deliveryUnit.status = '可实施';
-  assert.match(messages(validatePagePlanModel(value)), /TASKS_READY/);
+  assert.equal(validatePlanTaskBindings(value).valid, true);
+  assert.match(messages(validatePlanTaskBindings(value, { implementationStage: true })), /TASKS_READY/);
 });
 
 test('an execution brief cannot bypass formal TAPD Plan readiness', () => {
   const value = model();
   value.implementationBrief = { behaviors: ['失败时反馈并允许重试'], steps: ['修复并验证'] };
-  value.deliveryUnit.status = '可实施';
   delete value.taskBreakdown;
-  assert.match(messages(validatePagePlanModel(value)), /TASKS_READY/);
+  assert.match(messages(validatePlanTaskBindings(value, { implementationStage: true })), /TASKS_READY/);
 });
 
 test('an execution brief cannot hide stale ownership or missing step bindings in an existing formal Plan', () => {
@@ -335,7 +333,7 @@ test('an execution brief cannot hide stale ownership or missing step bindings in
     const value = model();
     value.implementationBrief = { steps: ['继续既有实施'] };
     invalidate(value);
-    assert.equal(validatePagePlanModel(value).valid, false);
+    assert.equal(validatePlanTaskBindings(value).valid, false);
   }
 });
 
@@ -406,7 +404,7 @@ test('malformed proposal or dependency shapes return validation errors rather th
   }
   for (const features of [null, {}, [null]]) {
     const value = model(); value.features = features;
-    assert.equal(validatePagePlanModel(value).valid, false);
+    assert.equal(validatePlanTaskBindings(value).valid, false);
   }
 });
 
@@ -625,7 +623,6 @@ test('a readback-backed Plan cannot bypass missing or stale effort review', () =
   delete value.taskBreakdown.proposal.estimateReview;
   value.taskBreakdown.proposalFingerprint = fingerprintProposal(value.taskBreakdown.proposal);
   assert.equal(validatePlanTaskBindings(value).valid, false);
-  assert.equal(validatePagePlanModel(value).valid, false);
 });
 
 test('pre-review CLI returns only a review binding and cannot act as a final proposal receipt', () => {

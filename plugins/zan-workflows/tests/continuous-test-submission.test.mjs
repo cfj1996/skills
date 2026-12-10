@@ -9,6 +9,7 @@ import { noMockFixture, fixtureMockIo } from './helpers/mock-safety-fixture.mjs'
 import { frozenJenkinsFixture } from './helpers/frozen-jenkins-fixture.mjs';
 import { sha256 } from '../scripts/workflow-runtime.mjs';
 import { repairRecordBody } from './helpers/bug-repair-record-fixture.mjs';
+import { visualFeatures, withVisualTests } from './helpers/visual-plan-fixture.mjs';
 
 const source = 'a'.repeat(40), target = 'b'.repeat(40), delivered = 'c'.repeat(40);
 const branch = 'feature/test.disclaimer', repo = 'https://git.example.test/team/factory.git';
@@ -30,12 +31,13 @@ async function fixture(t, options = {}) {
   }
   replaceWiki(wikiId, oldBody);
   await writeFile(bodyFile, oldBody + entry);
+  const targetBranch = options.targetBranch || 'develop';
   const merge = { projectId: '9', repositoryPath: dir, originUrl: repo, purpose: '单页字段提测', title: '展示设置',
-    sourceBranch: branch, targetBranch: 'develop', sourceSha: source, targetSha: target, reviewPassed: true, pipelineRequired: false };
+    sourceBranch: branch, targetBranch, sourceSha: source, targetSha: target, reviewPassed: true, pipelineRequired: false };
   merge.mockSafety = noMockFixture(merge);
   const release = { targetProject: 'factory', releaseTarget: 'factory', jobName: 'factory-test', jobUrl, sourceRepository: repo,
-    releaseRef: 'develop', releaseChannel: 'canary', releaseKind: 'deployment', targetEnvironment: 'test',
-    refParameter: 'branch', params: { branch: 'develop' }, jobAdapter: 'explicit-v1', jenkinsProfile: 'fixture' };
+    releaseRef: targetBranch, releaseChannel: 'canary', releaseKind: 'deployment', targetEnvironment: 'test',
+    refParameter: 'branch', params: { branch: targetBranch }, jobAdapter: 'explicit-v1', jenkinsProfile: 'fixture' };
   const parameters = [{ name: 'branch' }];
   if (options.environmentParameter) parameters.push({ name: 'RELEASE_TYPE', choices: ['release:canary', 'release:prod'] });
   const readback = targetBranch => [{ parameters: [
@@ -63,12 +65,13 @@ async function fixture(t, options = {}) {
   const models = [first];
   let second;
   if (options.batch) {
+    const secondTarget = options.secondTargetBranch || 'dev';
     const secondMerge = { ...merge, projectId: options.sameRepo ? merge.projectId : '10', originUrl: options.sameRepo ? repo : secondRepo,
-      sourceBranch: options.sameRepo ? 'fixbug/test.mobile' : branch, targetBranch: 'dev',
+      sourceBranch: options.sameRepo ? 'fixbug/test.mobile' : branch, targetBranch: secondTarget,
       sourceSha: 'd'.repeat(40), targetSha: 'e'.repeat(40) };
     secondMerge.mockSafety = noMockFixture(secondMerge);
     const secondRelease = { ...release, targetProject: 'mobile', releaseTarget: 'mobile', jobName: 'mobile-test',
-      jobUrl: ci + '/job/mobile-test/', sourceRepository: secondMerge.originUrl, releaseRef: 'dev', params: { branch: 'dev' } };
+      jobUrl: ci + '/job/mobile-test/', sourceRepository: secondMerge.originUrl, releaseRef: secondTarget, params: { branch: secondTarget } };
     second = { merge: secondMerge, release: secondRelease, delivered: secondDelivered, queueId: 43, mrIid: 6 };
     models.push(second);
     input.repositories = [{ merge, release }, { merge: secondMerge, release: options.skipSecond ? null : secondRelease }];
@@ -106,7 +109,7 @@ async function fixture(t, options = {}) {
       const model = otherBranch ? second : byProject(args.project_id), row = model.merge, id = Number(row.projectId);
       if (name === 'get_branch') return { commit: { id: args.branch_name === row.sourceBranch ? row.sourceSha
         : liveTarget(model) } };
-      if (name === 'get_project') return { id, default_branch: 'main', http_url_to_repo: row.originUrl };
+      if (name === 'get_project') return { id, default_branch: options.defaultBranch || 'main', http_url_to_repo: row.originUrl };
       if (name === 'list_merge_requests') return model.mr && !model.merged ? [model.mr] : [];
       if (name === 'create_merge_request') return model.mr = { iid: model.mrIid, source_project_id: id, target_project_id: id,
         sha: row.sourceSha, source_branch: row.sourceBranch, target_branch: row.targetBranch, state: 'opened',
@@ -330,6 +333,22 @@ test('a batch reports independent preflight failures before any merge or build',
     return true;
   });
   assert.equal(f.calls.filter(name => /^(create_|merge_merge_|jenkins_trigger|update_)/.test(name)).length, 0);
+});
+
+test('exact test and custom targets are carried through Git, test builds and Bug registration', async t => {
+  const f = await fixture(t, { batch: true, bug: true, targetBranch: 'test', secondTargetBranch: 'qa/integration' });
+  const result = await f.run(await f.request('PLAN', f.input));
+  assert.equal(result.state, 'SUBMITTED');
+  assert.equal(result.receipts.registration.state, 'REGISTERED');
+  assert.deepEqual(result.receipts.repositories.map(({ git, release }) =>
+    [git.targetBranch, git.testTargetVerified, release.releaseRef]),
+    [['test', true, 'test'], ['qa/integration', true, 'qa/integration']]);
+});
+
+test('a branch called test is rejected as a test target when it is the repository default', async t => {
+  const f = await fixture(t, { targetBranch: 'test', defaultBranch: 'test' });
+  await assert.rejects(f.request('PLAN', f.input), /远端默认分支不能作为提测目标/);
+  assert.equal(f.calls.some(name => /^(create_|merge_merge_|jenkins_trigger|update_)/.test(name)), false);
 });
 
 test('a second repository awaiting manual merge continues the exact batch plan without replaying the first delivery', async t => {
@@ -785,6 +804,108 @@ async function startBoundPlan(f, startMode, change = m => m, limit) {
   return { start, saved, raw };
 }
 
+async function startVisualPlan(f) {
+  f.pages.set('70', { id: '70', name: '需求执行文档', parent_wiki_id: '0' });
+  const example = await readFile(new URL('../skills/collecting-requirements/assets/example-frontend-plan.md', import.meta.url), 'utf8');
+  const markdown = withVisualTests(example.replaceAll('111230010000101', '1')
+    .replace('https://git.example.test/team/merchant-admin.git', repo)
+    .replace('feature/demo.1120.区域门店展示设置', branch));
+  const scope = { workspaceId: '123', storyId: '1', parentWikiId: '70' };
+  const raw = { ...scope, actor: 'developer', markdown };
+  const draft = await f.planWiki('PLAN', raw);
+  const saved = await f.planWiki('SAVE', { ...raw, markdown: draft.markdown, approval: draft.approval, confirmedFingerprint: draft.fingerprint });
+  const project = {
+    交付目的: f.input.merge.purpose, 提测合并: '提交推送并合并 MR', 提测目标分支: 'develop',
+    '测试构建 Job': jobUrl, 构建项目: 'factory', 构建对象: 'factory', 构建来源: 'develop',
+    构建参数指纹: sha256(JSON.stringify({ branch: 'develop' })),
+  };
+  const startInput = { wikiUrl: saved.wikiUrl, startMode: 'MANUAL',
+    startup: { submit: true, build: true, testWiki: '需要', projects: { P1: project } } };
+  const start = await f.planWiki('START', startInput);
+  f.input.tapdPlan = start.tapdPlan;
+  f.input.linkTaskIds = [];
+  const receipt = {
+    approvalFingerprint: start.approvalFingerprint, sourceSha: f.input.merge.mockSafety.sourceSha,
+    contentFingerprint: f.input.merge.mockSafety.contentFingerprint, reviewEvidence: 'codex://threads/independent-review',
+    checks: visualFeatures.map((feature, index) => ({ testId: feature + '-TC2', result: 'PASS',
+      evidence: 'https://evidence.example.test/dialog-' + index + '.png', observation: '三处布局均与已确认的图一对齐' })),
+  };
+  async function writeReceipt(visualAcceptance, receiptId) {
+    const live = await f.planWiki('READ', { wikiUrl: saved.wikiUrl });
+    return f.planWiki('PROGRESS', { ...scope, progressAuthorized: true, expectedApprovalFingerprint: live.approvalFingerprint,
+      expectedPageSha256: live.pageSha256, expectedRecordPageSha256: live.executionRecord.pageSha256,
+      receiptId, entry: '导入弹框视觉对照回执', evidence: '当前源码的独立评审', visualAcceptance });
+  }
+  return { start, startInput, receipt, writeReceipt };
+}
+
+test('continuous submission rejects missing, incomplete and stale visual receipts and restores valid Wiki evidence', async t => {
+  const f = await fixture(t);
+  const { start, receipt, writeReceipt } = await startVisualPlan(f);
+  assert.deepEqual(start.visualTests.map(row => row.testId), receipt.checks.map(row => row.testId));
+  const preview = visualAcceptance => f.request('PLAN', { ...f.input, merge: { ...f.input.merge, visualAcceptance } });
+  await assert.rejects(preview(undefined), { code: 'VISUAL_ACCEPTANCE_REQUIRED', message: /P1-M1-F1-TC2.*P1-M2-F1-TC2/ });
+  await assert.rejects(preview({ ...receipt, checks: receipt.checks.slice(0, 1) }), /待补验.*P1-M2-F1-TC2/);
+  for (const change of [{ approvalFingerprint: '1'.repeat(64) }, { contentFingerprint: '2'.repeat(64) }, { sourceSha: target }]) {
+    await assert.rejects(preview({ ...receipt, ...change }), { code: 'VISUAL_ACCEPTANCE_REQUIRED', message: /代码版本不一致/ });
+  }
+  await assert.rejects(f.request('PLAN', { ...f.input, merge: { ...f.input.merge, visualAcceptance: receipt,
+    mockSafety: { ...f.input.merge.mockSafety, revisionSha: target } } }), /待交付 SHA 不一致/);
+  await assert.rejects(preview({ ...receipt, checks: receipt.checks.map(check => ({ ...check, evidence: undefined })) }), /须附截图或录屏/);
+  await assert.rejects(writeReceipt({ ...receipt, approvalFingerprint: '1'.repeat(64) }, 'visual.stale'), /当前确认版/);
+  await assert.rejects(writeReceipt({ ...receipt, checks: [{ ...receipt.checks[0], testId: 'P1-M1-F1-TC1' }] }, 'visual.functional'),
+    /已声明视觉 TC/);
+  assert.ok(!f.calls.includes('create_merge_request') && !f.calls.includes('jenkins_trigger_build'));
+
+  const logged = await writeReceipt(receipt, 'visual.reviewed');
+  assert.deepEqual(logged.executionRecord.progress[0].visualAcceptance, receipt);
+  assert.match(f.pages.get(logged.executionRecord.wikiId).markdown_description, /P1-M1-F1-TC2\*\* 通过.*dialog-0\.png/);
+  await f.restart();
+  assert.equal((await f.run(await preview(undefined))).state, 'SUBMITTED');
+  assert.equal(f.calls.filter(name => name === 'jenkins_trigger_build').length, 1);
+});
+
+test('split Git and Jenkins previews gate only the selected visual tests and accept explicit reviewed evidence', async t => {
+  const f = await fixture(t);
+  const { startInput, receipt } = await startVisualPlan(f);
+  const selectedFeatures = visualFeatures.slice(0, 1);
+  const { tapdPlan, visualTests } = await f.planWiki('START', { ...startInput, selectedFeatures });
+  assert.deepEqual(visualTests.map(row => row.testId), [receipt.checks[0].testId]);
+  const merge = { ...f.input.merge, tapdPlan, reviewedFeatures: selectedFeatures };
+  const release = { ...f.input.release, tapdPlan, reviewedFeatures: selectedFeatures, repositoryPath: merge.repositoryPath,
+    expectedSha: source, purpose: merge.purpose, mockSafety: merge.mockSafety, targetBranch: 'develop' };
+  for (const [action, args] of [['merge', merge], ['release', release]]) {
+    await assert.rejects(f.step(action, 'PLAN', args), { code: 'VISUAL_ACCEPTANCE_REQUIRED', message: /P1-M1-F1-TC2$/ });
+    const accepted = { ...args, visualAcceptance: { ...receipt, checks: receipt.checks.slice(0, 1) } };
+    const prepared = await f.step(action, 'PLAN', accepted);
+    assert.equal(prepared.state, 'PREPARED');
+  }
+  assert.ok(!f.calls.includes('create_merge_request') && !f.calls.includes('jenkins_trigger_build'));
+});
+
+test('a failed visual observation after MR merge pauses the build and resumes it once the case passes', async t => {
+  const options = {};
+  const f = await fixture(t, options);
+  const { receipt, writeReceipt } = await startVisualPlan(f);
+  await writeReceipt(receipt, 'visual.passed');
+  const preview = await f.request('PLAN', f.input);
+  options.afterMerge = () => writeReceipt({ ...receipt,
+    checks: [{ ...receipt.checks[1], result: 'FAIL', observation: '验证码发送按钮在窄窗口换行' }],
+  }, 'visual.failed.after.merge');
+  const paused = await f.run(preview);
+  assert.equal(paused.state, 'NEEDS_VISUAL_ACCEPTANCE');
+  assert.match(paused.detail, /待补验.*P1-M2-F1-TC2/);
+  assert.equal(paused.receipts.git.state, 'MERGED');
+  assert.equal(f.calls.filter(name => name === 'merge_merge_request').length, 1);
+  assert.ok(!f.calls.includes('jenkins_trigger_build'));
+  await assert.rejects(f.request('PLAN', { resumePlanId: paused.planId }), /待补验/);
+  await writeReceipt(receipt, 'visual.passed.after.rework');
+  const resumed = await f.request('PLAN', { resumePlanId: paused.planId });
+  assert.equal((await f.run(resumed)).state, 'SUBMITTED');
+  assert.equal(f.calls.filter(name => name === 'merge_merge_request').length, 1);
+  assert.equal(f.calls.filter(name => name === 'jenkins_trigger_build').length, 1);
+});
+
 function secondProjectWithSharedApis(markdown) {
   const start = markdown.indexOf('## P1 '), end = markdown.indexOf('## 执行记录');
   return markdown.slice(start, end).replace(/^### 接口清单\n[\s\S]*?(?=^### )/m, '')
@@ -830,6 +951,29 @@ test('stateless Wiki selects delivery at startup and binds that choice through s
   assert.equal(completed.state, 'SUBMITTED');
   assert.equal(completed.receipts.release.queueId, 42);
   assert.deepEqual(await f.planWiki('READ', { wikiUrl: saved.wikiUrl }), saved);
+});
+
+test('a Plan binds the actual test branch and rejects it when GitLab identifies it as the default', async t => {
+  const custom = await fixture(t, { bug: true, targetBranch: 'qa/integration' });
+  const { start } = await startBoundPlan(custom, 'IMMEDIATE', body => body
+    .replace(/^- \*\*冲突中转分支\*\* .+$/m, '- **冲突中转分支** 未授权')
+    .replaceAll(/\bdevelop\b/g, 'qa/integration')
+    .replace(/^- \*\*构建参数指纹\*\* [a-f0-9]{64}$/m,
+      '- **构建参数指纹** ' + sha256(JSON.stringify(custom.input.release.params))));
+  const bound = { ...custom.input.merge, tapdPlan: start.tapdPlan };
+  const preview = await custom.step('merge', 'PLAN', bound);
+  assert.equal(preview.testBranch, 'qa/integration');
+  const delivered = await custom.run(await custom.request('PLAN', custom.input));
+  assert.equal(delivered.state, 'SUBMITTED');
+  assert.equal(delivered.receipts.git.testTargetVerified, true);
+  assert.equal(delivered.receipts.git.targetBranch, 'qa/integration');
+
+  const defaultTarget = await fixture(t, { bug: true, defaultBranch: 'develop' });
+  const startup = await startBoundPlan(defaultTarget, 'IMMEDIATE');
+  await assert.rejects(defaultTarget.step('merge', 'EXECUTE', {
+    ...defaultTarget.input.merge, tapdPlan: startup.start.tapdPlan, confirmed: true,
+  }), /远端默认分支不能作为提测目标/);
+  assert.ok(!defaultTarget.calls.includes('create_merge_request'));
 });
 
 for (const mode of ['IMMEDIATE', 'MANUAL']) {

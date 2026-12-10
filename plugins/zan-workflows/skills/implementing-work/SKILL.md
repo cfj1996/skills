@@ -23,8 +23,8 @@ submission-bound implementation leaves publication to submission; a standalone
 implementation ends at `IMPLEMENT`.
 Single-definition calls keep the original input/result. Do not combine different
 Bugs or Stories, or drop a required project to close early.
-Consume the [same execution checklist](../../references/execution-checklist.md#围绕同一清单编排)
-and existing definitions/brief/Plan. Return actual results to their bound scope;
+Consume the [confirmed execution context](../executing-tapd-plan/references/execution-context.md)
+and existing definitions. Return actual results to their bound scope;
 do not repeat global collection, ordinary preparation validation or user confirmation.
 Apply its [scope and stopping rules](../../references/execution-checklist.md#本轮结束条件)
 when choosing components, changing code and reviewing the resulting diff.
@@ -40,12 +40,20 @@ ambiguous case or regression check.
 
 ## 1. Verify the approved input and fixed branch
 
-For a Bug reopened from a [confirmed execution Wiki](../executing-tapd-plan/references/executing.md),
-use the verified Bug page revision as its implementation Plan and the current
-development request as the operation authority. Reconstruct the complete set
-of actual project/branch definitions from current facts before the first edit.
-Apply the same Bug status/owner, independent review and single repair-record
-rules below once for that Bug. A separate save confirmation covers Wiki storage.
+For a Bug in the default `SESSION` mode, use the complete proposal already
+shown in the current conversation and the user's confirmation of that proposal
+and its operations. Bind the work definitions to its actual P/M/F/TC, fixed
+branch and authorization. For an execution Wiki, bind them to the verified
+version returned by [`START`](../executing-tapd-plan/SKILL.md) and its scope.
+A saved Plan awaiting manual startup or a working-location choice leaves the
+session in preparation. Return to
+[requirements collection](../collecting-requirements/SKILL.md) for a missing
+preview or confirmation before any branch/worktree creation, Bug status or
+source write.
+
+For a continued Bug, reconstruct all actual project/branch definitions from
+current facts before the first edit. Apply status/owner, independent review
+and the single repair-record rules once for the Bug.
 
 Require `READY_FOR_HANDOFF`, confirmed scope, verified project/repository,
 exact branch action `CREATE|USE_EXISTING`, matching current-conversation
@@ -69,8 +77,9 @@ branch and confirm its ref; prior commits for this Bug are not required.
 Reuse matching authorization without another prompt. Changed facts or
 overlapping pre-existing edits block; preserve unrelated changes.
 
-Work directly on the fixed branch. Do not create a temporary branch/worktree,
-move implementation elsewhere, or stash/reset unrelated work.
+Work on the fixed branch in the approved working location. When startup
+authorizes a new worktree, create and verify that exact worktree there.
+Preserve unrelated working changes.
 
 Check [external dependencies](../../references/external-data-dependencies.md) for the selected steps,
 keeping future integration blockers on the same brief/Plan. When Mock is actually in scope,
@@ -80,10 +89,10 @@ approved feature data only. Active Mock needs its own test-delivery authority.
 
 ## 2. Check scope, task links and Bug records
 
-Reuse the approved `implementationBrief`, Bug investigation summary or formal
-Plan. A brief covers behavior, exclusions, current evidence, ordered steps and
-verification. Small changes need no formal Plan, Task creation or estimate;
-existing formal Plan/Task requirements and blockers remain binding.
+Use the confirmed Plan or complete proposal authorized in `SESSION`.
+An `implementationBrief` or Bug investigation supplies behavior, exclusions,
+evidence, ordered steps and verification for that scope. Prepare and verify
+those facts against the confirmed version even for a small repair.
 
 For TAPD Plan execution retain the confirmed Wiki revision and selected P/M/F/TC. Prior Task IDs, if provided, are read-only scope evidence.
 

@@ -70,5 +70,5 @@
 
 内存输出可附 `scheduleRecommendation`：生成时间/时区、选择任务 ID、各任务
 确认预估/剩余投入、每日容量及来源、依赖条件、建议起止/工作日窗口、
-原计划对比、假设/风险和 `writeState=NOT_WRITTEN`。这不是任务 Proposal 的
-修改，不加入已确认创建清单指纹或浏览器 ReviewSession，不另建状态文件。
+原计划对比、假设/风险和 `writeState=NOT_WRITTEN`。排期建议只在内存和会话中使用，
+任务 Proposal、已确认创建清单指纹和状态文件沿用原记录。

@@ -16,10 +16,10 @@ class DirectSubmissionFlowTests(unittest.TestCase):
         requirement = read('skills/developing-requirement/SKILL.md')
         self.assertIn('到落盘结束', requirement)
         self.assertIn('用户已选择并授权提测', requirement)
-        checklist = read('references/execution-checklist.md')
-        template = checklist.split('## 完整展示模板\n', 1)[1].split('## 展示顺序与语言', 1)[0]
-        self.assertIn('**直接提测：**', template)
-        self.assertLess(template.index('**直接提测：**'), template.index('**合并到测试分支：**'))
+        context = read('skills/executing-tapd-plan/references/execution-context.md')
+        self.assertIn('只看、仅保存、单独贴链接', context)
+        self.assertIn('默认手动执行', context)
+        self.assertIn('单纯保存只授予保存操作', context)
 
     def test_developer_inspection_can_end_implementation_without_delivery(self):
         for path in ['skills/developing-requirement/SKILL.md', 'skills/fixing-bug/SKILL.md',
@@ -44,7 +44,6 @@ class DirectSubmissionFlowTests(unittest.TestCase):
         skip_row = next(line for line in deployment.splitlines() if line.startswith('| `SKIP` |'))
         self.assertNotIn('直接提测', skip_row)
         self.assertIn('不构建', skip_row)
-        self.assertIn('明确不构建/跳过发布选 `SKIP`', read('skills/fixing-bug/references/legacy-execution.md'))
         prompts = json.loads(read('.codex-plugin/plugin.json'))['interface']['defaultPrompt']
         self.assertTrue(any('$submitting-for-test' in prompt and '直接提测' in prompt for prompt in prompts))
 

@@ -1,8 +1,8 @@
 # 需求分支规则
 
-分支动作由 preparing-work 核实，创建由 implementing-work 或明确 BRANCH_ONLY
-操作执行。清单排版和确认边界统一使用
-[确定与执行清单规范](../../../references/execution-checklist.md)，本文件只定义分支事实。
+分支事实由 preparing-work 核实，并纳入
+[开工上下文](../../executing-tapd-plan/references/execution-context.md)。
+implementing-work 按获准的开工操作创建分支。明确的 BRANCH_ONLY 请求只办理分支。
 
 ## 名称与作者
 
@@ -31,7 +31,7 @@ feature/<branch-owner>.<MMDD>.<短ID>.<中文描述>
 ## 只读预检
 
 1. 核实项目/子项目、仓库根、origin、当前分支与工作区状态。
-2. 获取并验证本轮远端基准，记录准确 `origin/master` ref/SHA。
+2. 获取并验证本轮远端默认分支，记录准确的远端 ref/SHA。
 3. 核实精确名称的本地/远程 refs 及祖先关系。两端一致，或本地包含远端且
    领先内容属于已确认范围或已接受的既有基线时，可 USE_EXISTING 并绑定准确本地 tip。
    远端领先、分叉或范围不明时先返回差异，不自动推送、重置或变基。

@@ -1,6 +1,6 @@
 # 准备深度与验证
 
-[需求收集](../skills/collecting-requirements/SKILL.md)按项目、模块、功能点核实范围、代码、数据和验收。小改写清具体增量，多项目在同一份工作项 Plan 内引用前置功能和共享数据。会话输出在展示后结束，TAPD Plan 输出在用户确认、保存与回链读回后结束。选定的已有 Task 只读确定范围。
+[需求收集](../skills/collecting-requirements/SKILL.md)按项目、模块、功能点核实范围、代码、数据和验收。小改写清具体增量，多项目在同一份工作项 Plan 内引用前置功能和共享数据。普通 Bug 在会话展示完整方案，经确认后就地执行。仅预览的请求展示后结束，TAPD Plan 默认在确认、保存与回链读回后结束。选定的已有 Task 只读确定范围。
 
 [执行 TAPD Plan](../skills/executing-tapd-plan/SKILL.md)按当前立即执行或新会话手动执行的正式 Wiki 恢复就绪步骤。实施、提测和上线使用各自实际授权。既有业务仓库里的 Plan 可以作为历史依据。
 

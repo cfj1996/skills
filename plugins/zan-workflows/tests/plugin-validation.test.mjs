@@ -70,19 +70,38 @@ test('repository plugin validates from outside the repository cwd', () => {
   assert.match(result.stdout, /Plugin validation passed:/);
 });
 
-test('new Story and Bug entry points both expose execution Wiki planning by default', () => {
+test('repository marketplace exposes the plugin from its canonical directory', () => {
+  const marketplacePath = path.resolve(pluginRoot, '../../.agents/plugins/marketplace.json');
+  const marketplace = JSON.parse(readFileSync(marketplacePath, 'utf8'));
+  assert.equal(marketplace.name, 'cfj-skills');
+  assert.ok(!marketplace.plugins.some(plugin => plugin.name === 'page-delivery-workflow'));
+  assert.deepEqual(marketplace.plugins.filter(plugin => plugin.name === 'zan-workflows'), [{
+    name: 'zan-workflows',
+    source: { source: 'local', path: './plugins/zan-workflows' },
+    policy: { installation: 'AVAILABLE', authentication: 'ON_INSTALL' },
+    category: 'Productivity',
+  }]);
+});
+
+test('Story uses execution Wiki planning and Bug uses a complete in-chat proposal by default', () => {
   const manifest = JSON.parse(readFileSync(path.join(pluginRoot, '.codex-plugin/plugin.json'), 'utf8'));
   const planner = '$collecting-requirements';
   const routing = manifest.interface.defaultPrompt.find(prompt => prompt.includes(planner));
   assert.ok(routing, 'plugin must expose the shared planning route');
-  assert.match(routing, /TAPD_PLAN by default/);
-  assert.ok(routing.includes('SESSION'));
+  assert.match(routing, /SESSION by default for Bug repairs and TAPD_PLAN by default for Story development/);
+  assert.match(routing, /Save a Bug execution Wiki only when requested/);
   assert.ok(routing.includes('$executing-tapd-plan'));
   for (const entry of ['developing-requirement', 'fixing-bug']) {
     assert.ok(routing.includes(`$${entry}`), entry);
     const metadata = readFileSync(path.join(pluginRoot, 'skills', entry, 'agents/openai.yaml'), 'utf8');
     const defaultPrompt = metadata.split('\n').find(line => line.trimStart().startsWith('default_prompt:'));
     assert.ok(defaultPrompt?.includes(planner), `${entry} picker must start with the shared planner`);
+    if (entry === 'fixing-bug') {
+      assert.match(defaultPrompt, /在会话展示完整方案，确认后开工/);
+      assert.doesNotMatch(defaultPrompt, /保存 TAPD Plan/);
+    } else {
+      assert.match(defaultPrompt, /保存 TAPD Plan/);
+    }
   }
 });
 

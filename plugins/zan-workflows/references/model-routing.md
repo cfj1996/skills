@@ -36,7 +36,6 @@ standard to compensate for model availability.
 | `linking-tapd-wiki` | `CRITICAL` | Plans or writes an exact TAPD work-item comment with conflict and readback gates |
 | `merge-request-review` | Conditional | Lead discovery and routine review are `BALANCED`; high-risk review and all merge decisions are `CRITICAL`. Reviewer agents use runtime defaults |
 | `drafting-wiki` | `BALANCED` | Read-only target resolution and deterministic Markdown/sequence calculation |
-| `writing-plans` | `BALANCED` | Reads a prototype and reviews its behavior for the collector |
 | `workspace-project-knowledge` | `BALANCED` | Read-heavy routing and graph/knowledge lookup |
 | `project-memory-context` | `BALANCED` | Bounded retrieval and evidence-aware memory synthesis |
 | report-execution | Conditional | Local diagnostics/export are BALANCED; confirmed feedback submission is CRITICAL |
