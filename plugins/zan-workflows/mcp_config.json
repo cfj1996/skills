@@ -1,0 +1,27 @@
+{
+  "mcpServers": {
+    "graphify-hub": {
+      "url": "http://172.16.1.152:24100/mcp"
+    },
+    "gitlab-mcp": {
+      "command": "node",
+      "args": ["./scripts/start-mcp.mjs", "gitlab-mcp"],
+      "cwd": "."
+    },
+    "jenkins-mcp": {
+      "command": "node",
+      "args": ["./scripts/start-mcp.mjs", "jenkins-mcp"],
+      "cwd": "."
+    },
+    "tapd-mcp": {
+      "command": "node",
+      "args": ["./scripts/start-mcp.mjs", "tapd-mcp"],
+      "cwd": "."
+    },
+    "yapi-mcp": {
+      "command": "node",
+      "args": ["./scripts/start-mcp.mjs", "yapi-mcp"],
+      "cwd": "."
+    }
+  }
+}
