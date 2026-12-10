@@ -450,7 +450,12 @@ export class TestSubmissions {
         const evidence = input.targetEvidence;
         if (!evidence || !sha(evidence.deliveredSha) || !/^[a-f0-9]{64}$/.test(evidence.scopeFingerprint || '') ||
             !/^[a-f0-9]{64}$/.test(evidence.contentFingerprint || '') ||
-            !Array.isArray(evidence.evidenceRefs) || !evidence.evidenceRefs.length) throw new Error('缺少准确交付版本的增量评审依据');
+            !Array.isArray(evidence.evidenceRefs) || !evidence.evidenceRefs.length ||
+            evidence.reviewedTargetOverlaps !== undefined && (!Array.isArray(evidence.reviewedTargetOverlaps) ||
+              !evidence.reviewedTargetOverlaps.length || evidence.reviewedTargetOverlaps.some(row => !row ||
+                typeof row.path !== 'string' || !row.path.trim() || !/^[a-f0-9]{64}$/.test(row.sourceSha256 || '') ||
+                !/^[a-f0-9]{64}$/.test(row.deliveredSha256 || '') || typeof row.reason !== 'string' || !row.reason.trim() ||
+                !Array.isArray(row.evidenceRefs) || !row.evidenceRefs.length))) throw new Error('缺少准确交付版本的增量评审依据');
         const rows = repositoryRows(plan);
         targetIndex = plan.repositories ? rows.findIndex(row => row.merge.originUrl === previous.repository) : 0;
         const { merge } = rows[targetIndex];

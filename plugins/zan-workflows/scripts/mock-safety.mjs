@@ -213,13 +213,65 @@ async function verifyCommittedContent(safety, revision, io = {}) {
   }
 }
 
-async function verifyDeliveredSource(safety, revision, sourceSnapshot, io) {
+function validateReviewedTargetOverlaps(safety, evidence, sourceSnapshot, target, driftedPaths, environmentKind) {
+  const overlaps = evidence.reviewedTargetOverlaps;
+  if (overlaps === undefined) {
+    if (driftedPaths.length) throw new Error('目标分支改变了已批准源码或 Mock 启动配置；不能机械沿用原授权');
+    return;
+  }
+  if (environmentKind !== 'test') {
+    throw new Error('生产目标禁止以并行重叠评审放行已批准源码或 Mock 配置变化');
+  }
+  if (!Array.isArray(overlaps) || !overlaps.length) {
+    throw new Error('目标分支重叠文件评审缺少准确路径、双端指纹、原因或评审依据');
+  }
+  const mockModuleRoots = (safety.mockModules || []).flatMap(module => module.paths || []);
+  const markedPaths = new Set(target.markedPaths || []);
+  const driftedSet = new Set(driftedPaths);
+  const byPath = new Map();
+  for (const row of overlaps) {
+    if (!row || !relpath(row.path) || !HASH.test(row.sourceSha256 || '') || !HASH.test(row.deliveredSha256 || '') ||
+        !text(row.reason) || !texts(row.evidenceRefs)) {
+      throw new Error('目标分支重叠文件评审缺少准确路径、双端指纹、原因或评审依据');
+    }
+    if (byPath.has(row.path)) throw new Error('目标分支重叠文件评审存在重复路径');
+    if (covered(row.path, mockModuleRoots) || markedPaths.has(row.path)) {
+      throw new Error('目标分支改变了已批准源码或 Mock 启动配置；不能机械沿用原授权');
+    }
+    const sourceHash = sourceSnapshot.fileFingerprints?.[row.path];
+    const targetHash = target.fileFingerprints?.[row.path];
+    if (!HASH.test(sourceHash || '') || !HASH.test(targetHash || '')) {
+      throw new Error('目标分支改变了已批准源码或 Mock 启动配置；不能机械沿用原授权');
+    }
+    if (row.sourceSha256 !== sourceHash || row.deliveredSha256 !== targetHash) {
+      throw new Error('目标分支重叠文件评审指纹已过期或不一致');
+    }
+    if (!driftedSet.has(row.path)) {
+      throw new Error('目标分支重叠文件评审包含未发生变化的过期路径');
+    }
+    byPath.set(row.path, row);
+  }
+  if (driftedPaths.some(path => !byPath.has(path))) {
+    throw new Error('目标分支改变了已批准源码或 Mock 启动配置；不能机械沿用原授权');
+  }
+}
+
+async function verifyDeliveredSource(safety, revision, sourceSnapshot, environmentKind, io) {
   const git = gitReader(io);
   const evidence = safety.deliverySourceEvidence;
   if (!evidence || evidence.deliveredSha !== revision || !texts(evidence.evidenceRefs)) throw new Error('目标分支包含额外内容，需要只读 revision 清查及目标依赖评审证据');
+  if (evidence.inspectedPaths !== undefined && (!texts(evidence.inspectedPaths) ||
+      !evidence.inspectedPaths.every(relpath) ||
+      safety.inspectedPaths.some(path => !covered(path, evidence.inspectedPaths)))) {
+    throw new Error('目标分支增量清查路径必须完整覆盖原清查范围');
+  }
   try { await git(safety.repositoryPath, ['merge-base', '--is-ancestor', safety.sourceSha, revision]); }
   catch { throw new Error('交付目标未包含原已清查的 source SHA'); }
-  const target = await (io.inspectMockSource || inspectMockSource)({ ...safety, revisionSha: revision }, io);
+  const target = await (io.inspectMockSource || inspectMockSource)({
+    ...safety,
+    ...(evidence.inspectedPaths ? { inspectedPaths: evidence.inspectedPaths } : {}),
+    revisionSha: revision
+  }, io);
   if (target.sourceSha !== revision || target.inspectionKind !== 'revision' || target.scopeFingerprint !== evidence.scopeFingerprint ||
       target.contentFingerprint !== evidence.contentFingerprint) throw new Error('交付目标 revision 清查证据已过期或不一致');
   const bindingRoots = [...safety.mockBindingPaths, ...safety.mockModules.flatMap(module => module.paths)];
@@ -229,9 +281,8 @@ async function verifyDeliveredSource(safety, revision, sourceSnapshot, io) {
     ...unique([...Object.keys(sourceSnapshot.fileFingerprints || {}), ...Object.keys(target.fileFingerprints || {})])
       .filter(path => covered(path, bindingRoots))]);
   const documents = reviewedDocuments(safety);
-  if (preserved.some(path => !documents.includes(path) && sourceSnapshot.fileFingerprints?.[path] !== target.fileFingerprints?.[path])) {
-    throw new Error('目标分支改变了已批准源码或 Mock 启动配置；不能机械沿用原授权');
-  }
+  const driftedPaths = preserved.filter(path => !documents.includes(path) && sourceSnapshot.fileFingerprints?.[path] !== target.fileFingerprints?.[path]);
+  validateReviewedTargetOverlaps(safety, evidence, sourceSnapshot, target, driftedPaths, environmentKind);
   validateModules({ ...safety, productionSourceEvidence: evidence.productionSourceEvidence || safety.productionSourceEvidence }, target);
   return target;
 }
@@ -329,7 +380,7 @@ export async function checkMockSafety(safety, context, io = {}) {
     try { await (io.verifyMockCommittedContent || verifyCommittedContent)(safety, context.sourceSha || snapshot.sourceSha, io); }
     catch (error) {
       if (!context.sourceSha || context.sourceSha === snapshot.sourceSha) throw error;
-      deliveredSnapshot = await verifyDeliveredSource(safety, context.sourceSha, snapshot, io);
+      deliveredSnapshot = await verifyDeliveredSource(safety, context.sourceSha, snapshot, context.environmentKind, io);
     }
   }
   validateModules(safety, snapshot);

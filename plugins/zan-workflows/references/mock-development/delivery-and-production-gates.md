@@ -73,6 +73,15 @@ mockSafety 中携带 `nonRuntimePlanPaths` 和 `nonRuntimePlanEvidenceRefs`。
 清查并绑定 Git 交付回执；核对已批准源码和 Mock 配置未被改变，以及目标新增
 内容的依赖/Mock 影响。仅有祖先包含关系不等于内容等价或授权仍有效。
 
+仅限测试目标（`environmentKind=test`）下，若目标测试分支（如 `develop`）因并行
+开发先合入了与本分支 `changedPaths` 或 `mockBindingPaths` 重叠的非 Mock 改动
+（例如共享测试配置、全局日志初始化），可在 `deliverySourceEvidence` 中提供覆盖
+目标增量文件的超集 `inspectedPaths` 及逐文件双端哈希绑定的
+`reviewedTargetOverlaps: [{path, sourceSha256, deliveredSha256, reason, evidenceRefs}]`。
+每个重叠文件均须与源提交和目标提交的真实 SHA-256 一致且不遗漏、不冗余；任何
+`mockModules` 路径、新增进 `mockBindingPaths` 目录的文件、含 Mock 标识的文件及
+所有生产目标均不得通过 `reviewedTargetOverlaps` 放行。
+
 ## 生产门禁：不得携带或启用 Mock
 
 源码评审的阻断范围遵循上节。本次确实引入或改变生产 Mock 时，旧文件即使未修改也要检查。

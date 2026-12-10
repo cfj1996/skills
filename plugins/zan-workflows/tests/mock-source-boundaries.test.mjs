@@ -206,3 +206,129 @@ test('non-runtime inventory metadata cannot hide an actual runtime or activation
     await assert.rejects(inspectMockSource({ ...f.request, revisionSha: f.git('rev-parse', 'HEAD') }), /库存 JSON/);
   } finally { await f.cleanup(); }
 });
+
+test('test target parallel non-Mock overlap on shared config/bootstrap passes only with exact double-hashed reviewedTargetOverlaps', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'zan-mock-overlap-'));
+  const git = (...args) => execFileSync('git', args, { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
+  try {
+    git('init', '-b', 'master'); git('config', 'user.name', 'fixture'); git('config', 'user.email', 'fixture@example.test');
+    git('remote', 'add', 'origin', sourceRepository);
+    await mkdir(join(root, 'src'), { recursive: true });
+    await writeFile(join(root, 'jest.config.js'), 'module.exports = {\n  testMatch: [\n    "a.spec.js",\n    "b.spec.js",\n    "c.spec.js",\n    "d.spec.js"\n  ]\n};\n');
+    await writeFile(join(root, 'src/main.js'), 'export const init = () => {};\n');
+    await writeFile(join(root, 'src/feature.js'), 'export const feature = 1;\n');
+    git('add', '.'); git('commit', '-m', 'base'); const baseSha = git('rev-parse', 'HEAD');
+
+    // Parallel commit on develop touching shared jest.config.js, src/main.js, and an unrelated file
+    git('switch', '-c', 'develop');
+    await writeFile(join(root, 'jest.config.js'), 'module.exports = {\n  testMatch: [\n    "logger.spec.js",\n    "a.spec.js",\n    "b.spec.js",\n    "c.spec.js",\n    "d.spec.js"\n  ]\n};\n');
+    await writeFile(join(root, 'src/main.js'), 'import "./logger";\nexport const init = () => {};\n');
+    await writeFile(join(root, 'src/logger.js'), 'export const log = () => {};\n');
+    git('add', '.'); git('commit', '-m', 'develop parallel logger');
+
+    // Feature branch from master touching src/feature.js and jest.config.js
+    git('switch', '-c', 'fixbug/cfj.1210.overlap', baseSha);
+    await writeFile(join(root, 'src/feature.js'), 'export const feature = 2;\n');
+    await writeFile(join(root, 'jest.config.js'), 'module.exports = {\n  testMatch: [\n    "a.spec.js",\n    "b.spec.js",\n    "c.spec.js",\n    "d.spec.js",\n    "feature.spec.js"\n  ]\n};\n');
+    git('add', '.'); git('commit', '-m', 'fix feature'); const sourceSha = git('rev-parse', 'HEAD');
+
+    const sourceRequest = {
+      repositoryPath: root, sourceRepository, baseSha, revisionSha: sourceSha,
+      inspectedPaths: ['jest.config.js', 'src/feature.js', 'src/main.js'],
+      runtimePaths: ['src/feature.js'], mockBindingPaths: ['src/main.js']
+    };
+    const sourceSnap = await inspectMockSource(sourceRequest);
+    const safety = {
+      ...sourceRequest, schemaVersion: 1, sourceSha,
+      scopeFingerprint: sourceSnap.scopeFingerprint, contentFingerprint: sourceSnap.contentFingerprint,
+      mockModules: [], evidenceRefs: ['E-source-review']
+    };
+
+    // Merge fixbug into develop (clean auto-merge of non-overlapping hunks in jest.config.js)
+    git('switch', 'develop');
+    git('merge', '--no-ff', sourceSha, '-m', 'merge fixbug into develop');
+    const deliveredSha = git('rev-parse', 'HEAD');
+    git('switch', 'fixbug/cfj.1210.overlap');
+
+    const targetInspectedPaths = ['jest.config.js', 'src/main.js', 'src/feature.js', 'src/logger.js'];
+    const targetSnap = await inspectMockSource({ ...sourceRequest, inspectedPaths: targetInspectedPaths, revisionSha: deliveredSha });
+    const testContext = {
+      environmentKind: 'test', targetEnvironment: 'test', targetBranch: 'develop', purpose,
+      operation: 'test-deploy', sourceRepository, sourceSha: deliveredSha, requireCommitted: true
+    };
+
+    // Without reviewedTargetOverlaps -> still blocked
+    safety.deliverySourceEvidence = {
+      deliveredSha, inspectedPaths: targetInspectedPaths,
+      scopeFingerprint: targetSnap.scopeFingerprint, contentFingerprint: targetSnap.contentFingerprint,
+      evidenceRefs: ['E-target-review']
+    };
+    await assert.rejects(checkMockSafety(safety, testContext), /改变了已批准源码或 Mock 启动配置/);
+
+    // With incomplete overlaps (missing src/main.js) -> still blocked
+    safety.deliverySourceEvidence.reviewedTargetOverlaps = [{
+      path: 'jest.config.js',
+      sourceSha256: sourceSnap.fileFingerprints['jest.config.js'],
+      deliveredSha256: targetSnap.fileFingerprints['jest.config.js'],
+      reason: 'develop 并行新增 logger 单测路径',
+      evidenceRefs: ['git diff source..delivered -- jest.config.js']
+    }];
+    await assert.rejects(checkMockSafety(safety, testContext), /改变了已批准源码或 Mock 启动配置/);
+
+    // With exact double-hashed overlaps for both overlapped files -> VERIFIED on test
+    safety.deliverySourceEvidence.reviewedTargetOverlaps.push({
+      path: 'src/main.js',
+      sourceSha256: sourceSnap.fileFingerprints['src/main.js'],
+      deliveredSha256: targetSnap.fileFingerprints['src/main.js'],
+      reason: 'develop 并行接入 logger，未修改 Mock 开关',
+      evidenceRefs: ['git diff source..delivered -- src/main.js']
+    });
+    const receipt = await checkMockSafety(safety, testContext);
+    assert.equal(receipt.state, 'VERIFIED');
+    assert.equal(receipt.deliveredSha, deliveredSha);
+
+    // Production target MUST reject reviewedTargetOverlaps
+    await assert.rejects(checkMockSafety(safety, {
+      ...testContext, environmentKind: 'production', targetEnvironment: 'production', targetBranch: 'master'
+    }), /生产目标禁止/);
+
+    // If develop advances and changes src/main.js again -> stale hash rejected
+    git('switch', 'develop');
+    await writeFile(join(root, 'src/main.js'), 'import "./logger";\nexport const init = () => 123;\n');
+    git('add', '.'); git('commit', '-m', 'later develop main.js change');
+    const laterDeliveredSha = git('rev-parse', 'HEAD');
+    git('switch', 'fixbug/cfj.1210.overlap');
+    const laterSnap = await inspectMockSource({ ...sourceRequest, inspectedPaths: targetInspectedPaths, revisionSha: laterDeliveredSha });
+    safety.deliverySourceEvidence = {
+      ...safety.deliverySourceEvidence,
+      deliveredSha: laterDeliveredSha,
+      scopeFingerprint: laterSnap.scopeFingerprint,
+      contentFingerprint: laterSnap.contentFingerprint
+    };
+    await assert.rejects(checkMockSafety(safety, { ...testContext, sourceSha: laterDeliveredSha }), /指纹已过期或不一致/);
+  } finally { await rm(root, { recursive: true, force: true }); }
+});
+
+test('reviewedTargetOverlaps cannot waive Mock module paths or newly marked Mock files on test target', async () => {
+  const f = await fixture();
+  try {
+    f.git('switch', '-c', 'develop');
+    await writeFile(join(f.root, 'src/mocks/list.ts'), '// @mock-module MOCK-list MOCK_ONLY\nexport const rows = [999];\n');
+    f.git('add', '.'); f.git('commit', '-m', 'target modifies approved Mock file');
+    const deliveredSha = f.git('rev-parse', 'HEAD'); f.git('switch', 'feature/mock');
+    const sourceSnap = await inspectMockSource(f.request);
+    const targetSnap = await inspectMockSource({ ...f.request, revisionSha: deliveredSha });
+    f.safety.deliverySourceEvidence = {
+      deliveredSha, scopeFingerprint: targetSnap.scopeFingerprint, contentFingerprint: targetSnap.contentFingerprint,
+      evidenceRefs: ['E-target-review'],
+      reviewedTargetOverlaps: [{
+        path: 'src/mocks/list.ts',
+        sourceSha256: sourceSnap.fileFingerprints['src/mocks/list.ts'],
+        deliveredSha256: targetSnap.fileFingerprints['src/mocks/list.ts'],
+        reason: 'attempt to waive Mock module drift',
+        evidenceRefs: ['E-waive']
+      }]
+    };
+    await assert.rejects(checkMockSafety(f.safety, { ...f.context, sourceSha: deliveredSha }), /改变了已批准源码或 Mock 启动配置/);
+  } finally { await f.cleanup(); }
+});
