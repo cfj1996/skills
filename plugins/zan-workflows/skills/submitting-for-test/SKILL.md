@@ -26,7 +26,9 @@ Before any selected delivery write (including `NO_WIKI`, `SKIP`, `CONTAINMENT_ON
 - **Profiles**：`STANDARD`（Git 交付 → 可选 Jenkins 构建 → Wiki 写入与回读 → 幂等 Wiki 回链评论 → Bug 独立最终修复记录 → TAPD 待测试登记）或 `NO_WIKI`（跳过 Wiki 与回链，不跳过 Bug 修复记录）。`SKIPPED_BY_POLICY` 时不执行 Wiki 写入。
 - **核心编排**：遵循 [same checklist](../../references/execution-checklist.md#围绕同一清单编排)、[execution context](../executing-tapd-plan/references/execution-context.md)、[change consistency](../../references/change-consistency.md) 与 [shared test Wiki](../../references/shared-test-wiki.md)。从正式 Plan 提测时核对所选功能的[视觉验收回执](../collecting-requirements/references/wiki-storage.md#视觉验收回执)。
 - **直接提测入口**：用户说「提测」「直接提测」「代码确认了，提测」或人工检查后返回交付时走 [direct-submission.md](references/direct-submission.md)；`直接提测` 不等于 `SKIP`，仅明确「不构建/跳过发布」时关闭构建。
-- **脚本会话**：使用单条长驻 [workflow-session.mjs](../../scripts/workflow-session.mjs)（见 [collect-and-session.md](../../references/scripted-delivery/collect-and-session.md)），普通应用交付优先走 [continuous-submission.md](references/continuous-submission.md)，收尾发 `action=finish, phase=PLAN` → `SESSION_CLOSED`。
+- **执行路径分流**：
+  - **Antigravity 宿主（已连常驻 `zan-workflows_*` MCP）**：直接并行调宿主常驻 MCP 完成读写与读回，并用本地无子进程门禁 CLI `scripts/delivery-gate.mjs` 校验提交、Mock（含 `mock-target-inspect`）、冻结 Jenkins 参数、Wiki 补丁与 Bug 修复记录，实现零 MCP 冷启动。
+  - **Codex 宿主 / 脚本会话**：使用单条长驻 [workflow-session.mjs](../../scripts/workflow-session.mjs)（见 [collect-and-session.md](../../references/scripted-delivery/collect-and-session.md)），普通应用交付优先走 [continuous-submission.md](references/continuous-submission.md)，收尾发 `action=finish, phase=PLAN` → `SESSION_CLOSED`。
 
 ## 按需参考手册
 

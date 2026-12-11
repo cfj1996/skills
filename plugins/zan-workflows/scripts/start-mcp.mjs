@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -7,12 +7,15 @@ import { StringDecoder } from 'node:string_decoder';
 
 // Public dependencies must not inherit a user's company-wide default registry.
 const nodeArgs = ['run', '--node', '22.20.0', 'npx', '--yes', '--registry=https://registry.npmjs.org/'];
+const gitlabPolicyArgs = [
+  '--toolsets=all',
+  '--tools=create_merge_request,merge_merge_request',
+  '--tool-policy-approve=create_merge_request,merge_merge_request',
+];
 export const servers = {
   'gitlab-mcp': {
     command: 'volta',
-    args: [...nodeArgs, '@zereight/mcp-gitlab', '--toolsets=all',
-      '--tools=create_merge_request,merge_merge_request',
-      '--tool-policy-approve=create_merge_request,merge_merge_request'],
+    args: [...nodeArgs, '@zereight/mcp-gitlab', ...gitlabPolicyArgs],
     required: ['GITLAB_API_URL', 'GITLAB_PERSONAL_ACCESS_TOKEN'],
   },
   'jenkins-mcp': {
@@ -31,6 +34,33 @@ export const servers = {
     optional: ['YAPI_USERNAME', 'YAPI_PASSWORD', 'YAPI_PROJECT_TOKEN'],
   },
 };
+
+export function preinstalledBinDir(env = process.env) {
+  if (env.ZAN_WORKFLOWS_MCP_BIN_DIR) return env.ZAN_WORKFLOWS_MCP_BIN_DIR;
+  const home = env.HOME || env.USERPROFILE;
+  return home ? join(home, '.local', 'share', 'zan-workflows', 'mcp-bins') : null;
+}
+
+function resolvePreinstalledLaunch(name, inherited, platform) {
+  if (inherited.ZAN_WORKFLOWS_DISABLE_LOCAL_BINS === '1') return null;
+  const binDir = preinstalledBinDir(inherited);
+  if (!binDir) return null;
+  const isWin = platform === 'win32';
+  const volta = 'volta' + (isWin ? '.exe' : '');
+  if (name === 'tapd-mcp') {
+    const bin = join(binDir, 'tapd-venv', isWin ? 'Scripts' : 'bin', isWin ? 'mcp-server-tapd.exe' : 'mcp-server-tapd');
+    if (existsSync(bin)) return { command: bin, args: [] };
+  }
+  if (name === 'gitlab-mcp') {
+    const bin = join(binDir, 'node', 'node_modules', '.bin', isWin ? 'mcp-gitlab.cmd' : 'mcp-gitlab');
+    if (existsSync(bin)) return { command: volta, args: ['run', '--node', '22.20.0', bin, ...gitlabPolicyArgs] };
+  }
+  if (name === 'jenkins-mcp') {
+    const bin = join(binDir, 'node', 'node_modules', '.bin', isWin ? 'mcp-jenkins.cmd' : 'mcp-jenkins');
+    if (existsSync(bin)) return { command: volta, args: ['run', '--node', '22.20.0', bin] };
+  }
+  return null;
+}
 
 export function configPath(env = process.env, home = homedir()) {
   return env.ZAN_WORKFLOWS_CONFIG || join(home, '.config', 'zan-workflows', 'credentials.json');
@@ -81,6 +111,8 @@ export function buildLaunch(name, config, inherited = process.env, platform = pr
   }
   // Volta is a native executable on Windows and resolves npx itself. No shell
   // or npx.cmd quoting is involved, and secrets are never command arguments.
+  const local = resolvePreinstalledLaunch(name, inherited, platform);
+  if (local) return { ...local, env };
   return { command: spec.command + (platform === 'win32' ? '.exe' : ''), args: [...spec.args], env };
 }
 

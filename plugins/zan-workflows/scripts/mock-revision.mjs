@@ -4,7 +4,7 @@ import { runScopedCommand, sha256 } from './workflow-runtime.mjs';
 // Only immutable Git objects and derived metadata are cached. A live worktree,
 // target ref, authorization or delivery result is never a cache entry.
 export function createMockInspectionCache() {
-  return { snapshots: new Map(), blobs: new Map() };
+  return { snapshots: new Map(), blobs: new Map(), repoIdentities: new Map(), ancestry: new Map(), verifiedChecks: new Map() };
 }
 
 export function remember(map, key, value, limit) {

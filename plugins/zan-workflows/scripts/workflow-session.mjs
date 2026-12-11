@@ -26,7 +26,7 @@ import { readTaskResults } from './task-readback/read-task-results.mjs';
 const actions = ['collect', 'task-readback', 'submit', 'merge', 'release', 'wiki', 'registration', 'repair-record', 'closeout', 'job'];
 const readOnlyActions = ['collect', 'task-readback', 'closeout', 'job'];
 const sharedPlanReads = new Set(['get_project', 'get_bug', 'get_comments', 'get_stories_or_tasks', 'get_wiki',
-  'jenkins_list_instances']);
+  'get_workflows_status_map', 'get_workflows_all_transitions', 'get_entity_custom_fields', 'jenkins_list_instances']);
 
 const ordinaryTimeoutMs = 180000;
 const maxTimeoutMs = 43200000;

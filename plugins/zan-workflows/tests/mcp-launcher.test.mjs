@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, writeFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -95,5 +95,37 @@ test('launcher forwards stdin/stdout, redacts split stderr and propagates exit s
     assert.equal(result.status, 7);
     assert.equal(result.stdout, '{"jsonrpc":"2.0","id":1}\n');
     assert.equal(result.stderr, '[REDACTED]\n');
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('preinstalled local MCP binaries are preferred when present and skipped when disabled', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'zan-mcp-bins-'));
+  try {
+    mkdirSync(join(dir, 'tapd-venv/bin'), { recursive: true });
+    mkdirSync(join(dir, 'node/node_modules/.bin'), { recursive: true });
+    const tapdBin = join(dir, 'tapd-venv/bin/mcp-server-tapd');
+    const gitlabBin = join(dir, 'node/node_modules/.bin/mcp-gitlab');
+    const jenkinsBin = join(dir, 'node/node_modules/.bin/mcp-jenkins');
+    writeFileSync(tapdBin, '#!/bin/sh\n', { mode: 0o755 });
+    writeFileSync(gitlabBin, '#!/bin/sh\n', { mode: 0o755 });
+    writeFileSync(jenkinsBin, '#!/bin/sh\n', { mode: 0o755 });
+
+    const env = { ZAN_WORKFLOWS_MCP_BIN_DIR: dir };
+    const tapd = buildLaunch('tapd-mcp', config, env, 'darwin');
+    assert.equal(tapd.command, tapdBin);
+    assert.deepEqual(tapd.args, []);
+
+    const gitlab = buildLaunch('gitlab-mcp', config, env, 'darwin');
+    assert.equal(gitlab.command, 'volta');
+    assert.equal(gitlab.args[3], gitlabBin);
+    assert.ok(!gitlab.args.includes('npx'));
+    assert.ok(gitlab.args.includes('--tool-policy-approve=create_merge_request,merge_merge_request'));
+
+    const jenkins = buildLaunch('jenkins-mcp', config, env, 'darwin');
+    assert.equal(jenkins.command, 'volta');
+    assert.deepEqual(jenkins.args, ['run', '--node', '22.20.0', jenkinsBin]);
+
+    const disabled = buildLaunch('tapd-mcp', config, { ...env, ZAN_WORKFLOWS_DISABLE_LOCAL_BINS: '1' }, 'darwin');
+    assert.equal(disabled.command, 'uvx');
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });

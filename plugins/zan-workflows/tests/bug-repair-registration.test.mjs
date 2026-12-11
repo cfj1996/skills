@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { registerTestSubmission } from '../scripts/register-test-submission.mjs';
+import { semanticBody } from '../scripts/bug-record-content.mjs';
 import { WorkflowSession } from '../scripts/workflow-session.mjs';
 import { sha256 } from '../scripts/workflow-runtime.mjs';
 import { fixtureMockIo, withNoMockFixture } from './helpers/mock-safety-fixture.mjs';
@@ -181,4 +182,16 @@ test('the workflow-session registration entry enforces the same record gate', as
       assert.equal(f.calls.filter(row => row.name === 'get_comments').length, 1);
     }
   }
+});
+
+test('semanticBody treats TAPD-injected target/rel anchor attributes as equivalent while rejecting unsafe attrs', () => {
+  const original = '<p><strong>引入提交／MR：</strong><a href="http://git.example.test/r/-/commit/abc">abc</a></p>';
+  const withTarget = '<p><strong>引入提交／MR：</strong><a href="http://git.example.test/r/-/commit/abc" target="_blank">abc</a></p>';
+  const withTargetAndRel = '<p><strong>引入提交／MR：</strong><a target="_blank" rel="noopener noreferrer" href="http://git.example.test/r/-/commit/abc">abc</a></p>';
+  const unsafeAttr = '<p><strong>引入提交／MR：</strong><a href="http://git.example.test/r/-/commit/abc" onclick="alert(1)">abc</a></p>';
+  const differentHref = '<p><strong>引入提交／MR：</strong><a href="http://git.example.test/r/-/commit/def" target="_blank">abc</a></p>';
+  assert.equal(semanticBody(withTarget), semanticBody(original));
+  assert.equal(semanticBody(withTargetAndRel), semanticBody(original));
+  assert.notEqual(semanticBody(unsafeAttr), semanticBody(original));
+  assert.notEqual(semanticBody(differentHref), semanticBody(original));
 });

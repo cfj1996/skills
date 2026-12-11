@@ -21,7 +21,7 @@
 | 项目知识 | `workspace-project-knowledge` 统一入口 | 内部优先 `graphify-hub` MCP，只读检索；不可用、未覆盖或不足时回退本地集中知识 |
 | 本地 Git | `git` CLI | status、diff、fetch、branch、commit、push、包含性校验 |
 
-> **Antigravity 宿主前缀映射**：在 Antigravity 中插件 MCP 工具会带 `zan-workflows_` 前缀（如 `zan-workflows_tapd-mcp`、`zan-workflows_gitlab-mcp`、`zan-workflows_jenkins-mcp`、`zan-workflows_yapi-mcp`、`zan-workflows_graphify-hub`），与上表无前缀名称等价，均属专用 MCP，不得因带前缀而误判缺失。
+> **Antigravity 宿主前缀映射与零冷启动交付路径**：在 Antigravity 中插件 MCP 工具会带 `zan-workflows_` 前缀（如 `zan-workflows_tapd-mcp`、`zan-workflows_gitlab-mcp`、`zan-workflows_jenkins-mcp`、`zan-workflows_yapi-mcp`、`zan-workflows_graphify-hub`），与上表无前缀名称等价，均属专用 MCP，不得因带前缀而误判缺失。当宿主已常驻连接上述 MCP 时，优先**直接并行调用宿主 MCP 完成读写与读回 + 调用本地纯校验 CLI `scripts/delivery-gate.mjs`**（毫秒级执行，复用完全一致的提交/Mock/冻结 Jenkins 参数/Wiki 补丁/Bug 修复记录门禁，避免 `workflow-session.mjs` 重复冷启动子进程）；仅在无宿主常驻 MCP（如 Codex CLI）或显式需要单进程脚本会话时再启动 `workflow-session.mjs`。
 
 本地 Git CLI 不替代 GitLab MCP 的 MR/审批/合并能力；GitLab MCP 也不替代本地源码 diff 和 commit。
 

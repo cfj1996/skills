@@ -20,8 +20,11 @@ This reference is the index for planned delivery bundles, read-only collection, 
 
 ## Quick Session Invocation
 
+- **Antigravity 宿主（已有常驻 `zan-workflows_*` MCP）**：直接调用宿主常驻 MCP 执行读写与读回，并通过无 MCP 子进程、纯本地只读 CLI `node scripts/delivery-gate.mjs`（支持 `commit-check`、`mock-inspect`、`mock-target-inspect`、`mock-check`、`jenkins-contract`、`wiki-patch`、`bug-record`）逐关执行强门禁校验，实现零冷启动交付。
+- **Codex 宿主 / 脚本会话**：
+
 ```bash
 volta run --node 22.20.0 node scripts/workflow-session.mjs --allow-execute --json
 ```
 
-Send one JSON line per request (`id`, `action=collect|task-readback|merge|release|wiki|registration|closeout|job`, `phase=PLAN|EXECUTE`, `input`) and read each response before sending the next. See [continuous submission](../skills/submitting-for-test/references/continuous-submission.md) for the single-Story/Bug continuous test-delivery bundle.
+Send one JSON line per request (`id`, `action=collect|task-readback|merge|release|wiki|registration|closeout|job`, `phase=PLAN|EXECUTE`, `input`) and read each response before sending the next. See [continuous submission](../skills/submitting-for-test/references/continuous-submission.md) for the single-Story/Bug continuous test-delivery bundle. 可提前运行 `node scripts/prepare-mcp-bins.mjs` 预装本地 MCP 二进制以消除 `uvx`/`npx` 冷启动耗时。

@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { inspectMockSource, checkMockSafety, checkMockSafetySet, mockInventoryFingerprint } from '../scripts/mock-safety.mjs';
+import { createMockInspectionCache } from '../scripts/mock-revision.mjs';
 
 const sourceRepository = 'https://git.example.test/team/mock-boundaries.git';
 const purpose = 'deliver the explicitly approved Mock scope';
@@ -330,5 +331,21 @@ test('reviewedTargetOverlaps cannot waive Mock module paths or newly marked Mock
       }]
     };
     await assert.rejects(checkMockSafety(f.safety, { ...f.context, sourceSha: deliveredSha }), /改变了已批准源码或 Mock 启动配置/);
+  } finally { await f.cleanup(); }
+});
+
+test('session mockInspectionCache deduplicates immutable Git checks while still enforcing per-operation authorization', async () => {
+  const f = await fixture();
+  try {
+    const cache = createMockInspectionCache();
+    const io = { mockInspectionCache: cache };
+    const r1 = await checkMockSafety(f.safety, { ...f.context, operation: 'test-deploy' }, io);
+    assert.equal(r1.state, 'VERIFIED');
+    assert.equal(cache.verifiedChecks.size, 1);
+    const r2 = await checkMockSafety(f.safety, { ...f.context, operation: 'test-wiki' }, io);
+    assert.equal(r2.state, 'VERIFIED');
+    assert.equal(cache.verifiedChecks.size, 1);
+    // Unauthorized operation must still be rejected even when immutable check cache hits
+    await assert.rejects(checkMockSafety(f.safety, { ...f.context, operation: 'test-registration' }, io), /尚未针对准确范围/);
   } finally { await f.cleanup(); }
 });

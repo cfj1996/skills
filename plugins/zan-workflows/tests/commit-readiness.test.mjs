@@ -139,3 +139,24 @@ test('repositories without a message hook report unconfigured validation without
   assert.equal(result.messageValidation, 'NOT_CONFIGURED');
   assert.match(result.limitation, /不代替实际 git commit/);
 });
+
+test('pre-commit Hook missing Husky bootstrap or local lint-staged blocks before commit', async t => {
+  const f = fixture(t, { init: false, installed: false });
+  rmSync(join(f.root, '.husky/commit-msg'));
+  writeFileSync(join(f.root, '.husky/pre-commit'), '. "$(dirname -- "$0")/_/husky.sh"\n\nnpm run lint-staged\n', { mode: 0o755 });
+  const missingHusky = await checkCommitReadiness(f.input);
+  assert.equal(missingHusky.state, 'BLOCKED');
+  assert.match(missingHusky.error, /Husky 初始化文件缺失/);
+
+  writeFileSync(join(f.root, '.husky/_/husky.sh'), '# fixture\n');
+  const missingLintStaged = await checkCommitReadiness(f.input);
+  assert.equal(missingLintStaged.state, 'BLOCKED');
+  assert.match(missingLintStaged.error, /lint-staged 不可用/);
+
+  mkdirSync(join(f.root, 'node_modules/.bin'), { recursive: true });
+  const binName = process.platform === 'win32' ? 'lint-staged.cmd' : 'lint-staged';
+  writeFileSync(join(f.root, 'node_modules/.bin', binName), '#!/bin/sh\nexit 0\n', { mode: 0o755 });
+  const ready = await checkCommitReadiness(f.input);
+  assert.equal(ready.state, 'READY');
+  assert.equal(ready.preCommitStatus, 'ACTIVE');
+});

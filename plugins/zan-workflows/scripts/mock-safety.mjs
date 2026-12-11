@@ -108,6 +108,38 @@ export async function inspectMockBaseline(input, io = {}) {
     inventoryPath, inventorySha256, historicalModules, changedPaths, configChanged, affectedModuleIds, writes: 0 };
 }
 
+async function verifyRepoIdentity(root, sourceRepository, git, io) {
+  const cache = io.mockInspectionCache?.repoIdentities;
+  const cached = cache?.get(root);
+  if (cached) {
+    if (cached.root !== root || repositoryKey(cached.origin) !== repositoryKey(sourceRepository)) {
+      throw new Error('Mock 清查的仓库身份与实际 Git 不一致');
+    }
+    return cached;
+  }
+  const [actualRoot, actualOrigin] = await Promise.all([
+    git(root, ['rev-parse', '--show-toplevel']),
+    git(root, ['remote', 'get-url', 'origin']),
+  ]);
+  const resolvedRoot = await realpath(resolve(actualRoot.trim()));
+  const origin = actualOrigin.trim();
+  if (resolvedRoot !== root || repositoryKey(origin) !== repositoryKey(sourceRepository)) {
+    throw new Error('Mock 清查的仓库身份与实际 Git 不一致');
+  }
+  const identity = { root: resolvedRoot, origin };
+  remember(cache, root, identity, 32);
+  return identity;
+}
+
+async function verifyCommitAncestry(root, ancestorSha, descendantSha, git, io, errorMessage) {
+  const cache = io.mockInspectionCache?.ancestry;
+  const key = stableJson([root, ancestorSha, descendantSha]);
+  if (cache?.has(key)) return;
+  try { await git(root, ['merge-base', '--is-ancestor', ancestorSha, descendantSha]); }
+  catch { throw new Error(errorMessage); }
+  remember(cache, key, true, 64);
+}
+
 // This snapshot proves revision/content binding, not the semantic absence of all
 // possible mocks. evidenceRefs must identify the project's inventory/import/
 // activation review; marker discoveries are additionally reconciled below.
@@ -119,23 +151,20 @@ export async function inspectMockSource(input, io = {}) {
     throw new Error('Mock 清查需要准确仓库、基准 SHA、受检路径和项目 Mock/启动配置绑定路径');
   }
   const root = await realpath(resolve(input.repositoryPath));
-  const [actualRoot, actualOrigin, head, base] = await Promise.all([
-    git(root, ['rev-parse', '--show-toplevel']), git(root, ['remote', 'get-url', 'origin']),
+  const inspectedPaths = unique(input.inspectedPaths), planPaths = reviewedDocuments(input);
+  const inventoryPath = reviewedInventoryPath(input);
+  const revision = input.revisionSha;
+  const { origin } = await verifyRepoIdentity(root, input.sourceRepository, git, io);
+  const cacheKey = stableJson({ root, origin, base: input.baseSha, revision, inspectedPaths,
+    runtimePaths: input.runtimePaths, mockBindingPaths: input.mockBindingPaths, planPaths, inventoryPath });
+  const cache = io.mockInspectionCache?.snapshots;
+  if (revision && SHA.test(revision) && cache?.has(cacheKey)) return structuredClone(cache.get(cacheKey));
+  const [head, base] = await Promise.all([
     git(root, ['rev-parse', 'HEAD']), git(root, ['rev-parse', `${input.baseSha}^{commit}`]),
   ]);
-  if (await realpath(resolve(actualRoot.trim())) !== root || repositoryKey(actualOrigin.trim()) !== repositoryKey(input.sourceRepository)) {
-    throw new Error('Mock 清查的仓库身份与实际 Git 不一致');
-  }
-  const revision = input.revisionSha;
   if (revision && (!SHA.test(revision) || (await git(root, ['rev-parse', `${revision}^{commit}`])).trim() !== revision)) throw new Error('指定清查 revision 不是已核实的不可变提交');
   const sourceSha = revision || head.trim();
   if (base.trim() !== input.baseSha || !SHA.test(sourceSha)) throw new Error('Mock 清查基准或当前 HEAD 不可核实');
-  const inspectedPaths = unique(input.inspectedPaths), planPaths = reviewedDocuments(input);
-  const inventoryPath = reviewedInventoryPath(input);
-  const cacheKey = stableJson({ root, origin: actualOrigin.trim(), base: input.baseSha, revision, inspectedPaths,
-    runtimePaths: input.runtimePaths, mockBindingPaths: input.mockBindingPaths, planPaths, inventoryPath });
-  const cache = io.mockInspectionCache?.snapshots;
-  if (revision && cache?.has(cacheKey)) return structuredClone(cache.get(cacheKey));
   const changed = unique((await git(root, ['diff', '--name-only', '-z', input.baseSha, ...(revision ? [revision] : []), '--'])).split('\0').filter(Boolean));
   const untracked = revision ? [] : (await git(root, ['ls-files', '--others', '--exclude-standard', '-z'])).split('\0').filter(Boolean);
   const ignoredRuntimePaths = revision ? [] : (await git(root, ['ls-files', '--others', '--ignored', '--exclude-standard', '-z', '--', ...input.runtimePaths])).split('\0').filter(Boolean);
@@ -205,8 +234,8 @@ export async function inspectMockSource(input, io = {}) {
 async function verifyCommittedContent(safety, revision, io = {}) {
   const git = gitReader(io);
   if (!SHA.test(revision || '')) throw new Error('派生源码缺少准确 SHA');
-  try { await git(safety.repositoryPath, ['merge-base', '--is-ancestor', safety.sourceSha, revision]); }
-  catch { throw new Error('交付版本不能验证为原已检查版本的后继；不能机械更新 Mock 授权'); }
+  const root = await realpath(resolve(safety.repositoryPath));
+  await verifyCommitAncestry(root, safety.sourceSha, revision, git, io, '交付版本不能验证为原已检查版本的后继；不能机械更新 Mock 授权');
   const snapshot = await inspectMockSource({ ...safety, revisionSha: revision }, io);
   if (snapshot.scopeFingerprint !== safety.scopeFingerprint || snapshot.contentFingerprint !== safety.contentFingerprint) {
     throw new Error('交付提交与已确认的工作区/Mock 清查内容不等价');
@@ -265,8 +294,8 @@ async function verifyDeliveredSource(safety, revision, sourceSnapshot, environme
       safety.inspectedPaths.some(path => !covered(path, evidence.inspectedPaths)))) {
     throw new Error('目标分支增量清查路径必须完整覆盖原清查范围');
   }
-  try { await git(safety.repositoryPath, ['merge-base', '--is-ancestor', safety.sourceSha, revision]); }
-  catch { throw new Error('交付目标未包含原已清查的 source SHA'); }
+  const root = await realpath(resolve(safety.repositoryPath));
+  await verifyCommitAncestry(root, safety.sourceSha, revision, git, io, '交付目标未包含原已清查的 source SHA');
   const target = await (io.inspectMockSource || inspectMockSource)({
     ...safety,
     ...(evidence.inspectedPaths ? { inspectedPaths: evidence.inspectedPaths } : {}),
@@ -369,21 +398,35 @@ export async function checkMockSafety(safety, context, io = {}) {
   if (!['test', 'production'].includes(context.environmentKind) || !text(context.operation) || !text(context.targetEnvironment)) {
     throw new Error('Mock 门禁必须绑定明确交付类别、目标环境和操作');
   }
-  const snapshot = await (io.inspectMockSource || inspectMockSource)(safety, io);
-  if (snapshot.baseSha !== safety.baseSha ||
-      snapshot.scopeFingerprint !== safety.scopeFingerprint || snapshot.contentFingerprint !== safety.contentFingerprint ||
-      stableJson(snapshot.inspectedPaths) !== stableJson(safety.inspectedPaths)) {
-    throw new Error('Mock 清查已过期：源码、未提交差异、文件内容或清查范围发生变化');
-  }
-  let deliveredSnapshot = null;
-  if (snapshot.sourceSha !== safety.sourceSha || context.requireCommitted || context.sourceSha && context.sourceSha !== safety.sourceSha) {
-    try { await (io.verifyMockCommittedContent || verifyCommittedContent)(safety, context.sourceSha || snapshot.sourceSha, io); }
-    catch (error) {
-      if (!context.sourceSha || context.sourceSha === snapshot.sourceSha) throw error;
-      deliveredSnapshot = await verifyDeliveredSource(safety, context.sourceSha, snapshot, context.environmentKind, io);
+  const verifiedCache = safety.revisionSha && !io.inspectMockSource && !io.verifyMockCommittedContent
+    ? io.mockInspectionCache?.verifiedChecks : null;
+  const checkKey = verifiedCache ? stableJson([
+    safety.repositoryPath, safety.sourceRepository, safety.baseSha, safety.sourceSha, safety.revisionSha,
+    safety.scopeFingerprint, safety.contentFingerprint, safety.inspectedPaths, safety.runtimePaths,
+    safety.mockBindingPaths, safety.nonRuntimePlanPaths || null, safety.nonRuntimeInventoryPath || null,
+    safety.deliverySourceEvidence || null, context.sourceSha || safety.sourceSha, context.environmentKind,
+    safety.mockModules, safety.productionIsolation || null, safety.productionSourceEvidence || null,
+  ]) : null;
+  let snapshot, deliveredSnapshot = null;
+  if (checkKey && verifiedCache.has(checkKey)) {
+    ({ snapshot, deliveredSnapshot } = verifiedCache.get(checkKey));
+  } else {
+    snapshot = await (io.inspectMockSource || inspectMockSource)(safety, io);
+    if (snapshot.baseSha !== safety.baseSha ||
+        snapshot.scopeFingerprint !== safety.scopeFingerprint || snapshot.contentFingerprint !== safety.contentFingerprint ||
+        stableJson(snapshot.inspectedPaths) !== stableJson(safety.inspectedPaths)) {
+      throw new Error('Mock 清查已过期：源码、未提交差异、文件内容或清查范围发生变化');
     }
+    if (snapshot.sourceSha !== safety.sourceSha || context.requireCommitted || context.sourceSha && context.sourceSha !== safety.sourceSha) {
+      try { await (io.verifyMockCommittedContent || verifyCommittedContent)(safety, context.sourceSha || snapshot.sourceSha, io); }
+      catch (error) {
+        if (!context.sourceSha || context.sourceSha === snapshot.sourceSha) throw error;
+        deliveredSnapshot = await verifyDeliveredSource(safety, context.sourceSha, snapshot, context.environmentKind, io);
+      }
+    }
+    validateModules(safety, snapshot);
+    if (checkKey) remember(verifiedCache, checkKey, { snapshot, deliveredSnapshot }, 32);
   }
-  validateModules(safety, snapshot);
   const inventoryFingerprint = mockInventoryFingerprint(safety);
   if (context.environmentKind === 'production') checkProductionSource(deliveredSnapshot
     ? { ...safety, productionSourceEvidence: safety.deliverySourceEvidence?.productionSourceEvidence || safety.productionSourceEvidence } : safety, deliveredSnapshot || snapshot);
@@ -477,14 +520,66 @@ export function mockSafetyPreview(input, production = false) {
       ...(production ? ['Verify source isolation and fail-closed artifact check before deployment'] : [])] };
 }
 
+export async function inspectTargetDelivery(input, io = {}) {
+  const git = gitReader(io);
+  if (!text(input.repositoryPath) || !text(input.sourceRepository) ||
+      !SHA.test(input.baseSha || '') || !SHA.test(input.sourceSha || '') || !SHA.test(input.deliveredSha || '') ||
+      !texts(input.inspectedPaths) || !input.inspectedPaths.every(relpath) ||
+      !texts(input.mockBindingPaths) || !input.mockBindingPaths.every(relpath) ||
+      !texts(input.runtimePaths) || !input.runtimePaths.every(relpath)) {
+    throw new Error('目标交付增量清查需要准确仓库、baseSha、sourceSha、deliveredSha 与受检路径');
+  }
+  const sharedIo = { ...io, mockInspectionCache: io.mockInspectionCache || createMockInspectionCache() };
+  const root = await realpath(resolve(input.repositoryPath));
+  await verifyRepoIdentity(root, input.sourceRepository, git, sharedIo);
+  await verifyCommitAncestry(root, input.sourceSha, input.deliveredSha, git, sharedIo, '交付目标未包含原已清查的 source SHA');
+  const targetChanged = unique((await git(root, ['diff', '--name-only', '-z', input.baseSha, input.deliveredSha, '--'])).split('\0').filter(Boolean));
+  const targetInspectedPaths = unique([...input.inspectedPaths, ...input.runtimePaths, ...input.mockBindingPaths, ...targetChanged]);
+  const [sourceSnapshot, targetSnapshot] = await Promise.all([
+    inspectMockSource({ ...input, revisionSha: input.sourceSha }, sharedIo),
+    inspectMockSource({ ...input, inspectedPaths: targetInspectedPaths, revisionSha: input.deliveredSha }, sharedIo),
+  ]);
+  const mockModules = Array.isArray(input.mockModules) ? input.mockModules : [];
+  const mockModuleRoots = mockModules.flatMap(module => module.paths || []);
+  const bindingRoots = [...input.mockBindingPaths, ...mockModuleRoots];
+  const documents = reviewedDocuments(input);
+  const markedSet = new Set(targetSnapshot.markedPaths || []);
+  const preserved = unique([...(sourceSnapshot.changedPaths || []),
+    ...unique([...Object.keys(sourceSnapshot.fileFingerprints || {}), ...Object.keys(targetSnapshot.fileFingerprints || {})])
+      .filter(path => covered(path, bindingRoots))]);
+  const overlaps = preserved
+    .filter(path => !documents.includes(path) && sourceSnapshot.fileFingerprints?.[path] !== targetSnapshot.fileFingerprints?.[path])
+    .map(path => {
+      const sourceSha256 = sourceSnapshot.fileFingerprints?.[path] ?? null;
+      const deliveredSha256 = targetSnapshot.fileFingerprints?.[path] ?? null;
+      const blockedByMockPolicy = covered(path, mockModuleRoots) || markedSet.has(path) ||
+        !HASH.test(sourceSha256 || '') || !HASH.test(deliveredSha256 || '');
+      return { path, sourceSha256, deliveredSha256, blockedByMockPolicy };
+    });
+  return {
+    state: 'INSPECTED',
+    sourceRepository: input.sourceRepository,
+    baseSha: input.baseSha,
+    sourceSha: input.sourceSha,
+    deliveredSha: input.deliveredSha,
+    sourceSnapshot,
+    targetSnapshot,
+    targetInspectedPaths,
+    overlaps,
+    targetMarkedPaths: targetSnapshot.markedPaths,
+    writes: 0,
+  };
+}
+
 // Kept as a public compatibility export; production checks now use project scripts.
 export { verifyProjectMockArtifact as verifyProductionMockArtifact } from './project-mock-gate.mjs';
 
 async function main() {
   const input = await readCliPlan();
   const result = input.action === 'inspect' ? await inspectMockSource(input)
+    : input.action === 'inspect-target' ? await inspectTargetDelivery(input)
     : input.action === 'baseline' ? await inspectMockBaseline(input)
-    : input.action === 'check' ? await checkMockSafetySet(input, input.context) : (() => { throw new Error('action 必须为 baseline、inspect 或 check'); })();
+    : input.action === 'check' ? await checkMockSafetySet(input, input.context) : (() => { throw new Error('action 必须为 baseline、inspect、inspect-target 或 check'); })();
   process.stdout.write(JSON.stringify(result, null, 2) + '\n');
 }
 if (process.argv[1] && fileURLToPath(import.meta.url) === resolve(process.argv[1])) main().catch(error => {

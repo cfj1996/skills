@@ -56,6 +56,12 @@
 node scripts/start-mcp.mjs tapd-mcp --check
 ```
 
+可选一次性预装本地 MCP 二进制（消除 `uvx` / `npx` 冷启动耗时，未预装时自动回退默认方式）：
+
+```bash
+node scripts/prepare-mcp-bins.mjs
+```
+
 ## 安装与更新（Codex）
 
 ```bash
