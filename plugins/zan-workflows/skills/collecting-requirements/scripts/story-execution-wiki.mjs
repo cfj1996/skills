@@ -209,9 +209,26 @@ function storage(call, scope) {
     return found[0];
   }
   async function byName(name, parent) {
-    const rows = await list('get_wiki', { name, limit: 100, fields: 'id,workspace_id,name,parent_wiki_id,markdown_description' }, 'Wiki');
+    const rows = await list('get_wiki', { name, parent_wiki_id: parent, limit: 100, fields: 'id,workspace_id,name,parent_wiki_id,note,markdown_description' }, 'Wiki');
     const matches = rows.filter(row => row.name === name && asId(row.parent_wiki_id) === parent);
     must(matches.length <= 1, `父目录存在多个同名 Wiki：${name}`);
+    if (!matches.length) return null;
+    const page = await byId(asId(matches[0].id));
+    must(page.name === name && asId(page.parent_wiki_id) === parent, 'Wiki 标题或父目录读回变化');
+    return page;
+  }
+  async function byNameUnderParent(name, parent) {
+    const rows = await list('get_wiki', { name, parent_wiki_id: parent, limit: 100, fields: 'id,workspace_id,name,parent_wiki_id,note,markdown_description' }, 'Wiki');
+    return rows.filter(row => row.name === name && asId(row.parent_wiki_id) === parent);
+  }
+  async function byScopedName(name, parent = parentWikiId) {
+    const rows = await byNameUnderParent(name, parent);
+    const matches = rows.filter(row => {
+      if (typeof row.markdown_description !== 'string' || !row.markdown_description.startsWith('<!-- zan-story-execution/')) return false;
+      try { return same(readMetadata(row).approval.scope, scope); }
+      catch { return false; }
+    });
+    must(matches.length <= 1, '工作项存在多个执行 Wiki，须核对页面归属');
     if (!matches.length) return null;
     const page = await byId(asId(matches[0].id));
     must(page.name === name && asId(page.parent_wiki_id) === parent, 'Wiki 标题或父目录读回变化');
@@ -251,7 +268,7 @@ function storage(call, scope) {
     must(matches.length <= 1, '执行文档评论重复，须人工核对');
     return { linkedId: matches[0]?.id ?? null, linkedClickable: matches[0]?.clickable ?? false, receipts };
   }
-  async function load() {
+  async function load(expectedTitle = null) {
     const [items, parent, { linkedId, linkedClickable, receipts }] = await Promise.all([
       item.type === 'bug'
         ? list('get_bug', { id: item.id, limit: 1, fields: 'id,title,workspace_id' }, 'Bug')
@@ -273,6 +290,9 @@ function storage(call, scope) {
       must(!noted || !named || asId(noted.id) === asId(named.id), '工作项存在多个执行 Wiki，须核对页面归属');
       official = noted ?? named;
     }
+    if (!official && expectedTitle && expectedTitle !== item.legacyTitle) {
+      official = await byScopedName(expectedTitle, parentWikiId);
+    }
     let page = official ?? referenced;
     if (!page) {
       must(oneLine(itemName), '无法核实原条目标题以定位已有草稿');
@@ -289,18 +309,28 @@ function storage(call, scope) {
       '工作项的独立确认记录与 Wiki 中的版本指纹、作者不一致或重复');
     return { parentName: parent.name, itemName, page, linkedId, linkedClickable, current, approvalCommentId: approved[0]?.id ?? null };
   }
-  return { run, load, byName, byId, byNote };
+  return { run, load, byName, byNameUnderParent, byScopedName, byId, byNote };
+}
+
+function createdWikiId(response) {
+  if (!response) return null;
+  try {
+    const data = apiData(response, 'create_wiki');
+    const row = Array.isArray(data) ? data[0] : data;
+    return asId(row?.Wiki?.id ?? row?.id);
+  } catch { return null; }
 }
 
 async function attempt(claim, key, write, verify) {
   const owned = await claim(key);
   let rejected = false;
+  let written;
   if (owned) {
-    try { rejected = rejectedWrite(await write()); }
+    try { written = await write(); rejected = rejectedWrite(written); }
     catch (error) { rejected = rejectedWrite(error); }
   }
   try {
-    const result = await verify();
+    const result = await verify(written);
     if (result) return result;
   } catch { /* Remote readback may still be unavailable. */ }
   if (rejected && owned) {
@@ -310,20 +340,47 @@ async function attempt(claim, key, write, verify) {
   throw unknown('写操作的唯一结果尚未读回。保留原确认，先以 CHECK / READ 核查，请勿重发该写操作');
 }
 
+async function ensureNote(store, claim, scope, page, expectedNote) {
+  if (!expectedNote || page.note === expectedNote) return page;
+  const id = asId(page.id);
+  return attempt(claim, [scope, 'note', id, expectedNote],
+    () => store.run('update_wiki', { id, note: expectedNote }),
+    async () => {
+      const found = await store.byId(id);
+      return found.note === expectedNote && found;
+    });
+}
+
 function recordStorage(store, scope, planId, claim) {
   const planUrl = link(scope.workspaceId, planId);
   const note = recordTitle + ' · ' + planId;
-  function verified(page) {
+  function verified(page, { allowMissingNote = false } = {}) {
     const id = asId(page.id);
-    must(id && page.name === recordTitle && page.note === note && asId(page.parent_wiki_id) === planId,
+    const noteOk = page.note === note || (allowMissingNote && !page.note);
+    must(id && page.name === recordTitle && noteOk && asId(page.parent_wiki_id) === planId,
       '执行与变更记录的页面身份或父级不符');
     const model = readRecord(page.markdown_description, planUrl);
     must(model.planWikiId === planId && same(model.scope, scope), '执行与变更记录与工作项或主计划不符');
     return { wikiId: id, wikiUrl: link(scope.workspaceId, id), pageSha256: hash(page.markdown_description), model };
   }
-  async function find(id) {
-    const page = id ? await store.byId(id) : await store.byNote(note, planId);
-    return page && verified(page);
+  async function findPage(id) {
+    let page = id ? await store.byId(id) : await store.byNote(note, planId);
+    if (!page && !id) {
+      const rows = await store.byNameUnderParent(recordTitle, planId);
+      const matches = rows.filter(row => {
+        try {
+          const model = readRecord(row.markdown_description, planUrl);
+          return model.planWikiId === planId && same(model.scope, scope);
+        } catch { return false; }
+      });
+      must(matches.length <= 1, '存在多个执行与变更记录子页，须人工核对');
+      if (matches.length === 1) page = await store.byId(asId(matches[0].id));
+    }
+    return page;
+  }
+  async function find(id, options = {}) {
+    const page = await findPage(id);
+    return page && verified(page, options);
   }
   async function update(current, model, checkPlan) {
     if (same(current.model, model)) return current;
@@ -339,16 +396,31 @@ function recordStorage(store, scope, planId, claim) {
       });
   }
   async function ensure(current, actor) {
-    const previous = await find(current?.record?.id);
+    let page = await findPage(current?.record?.id);
+    let previous = page && verified(page, { allowMissingNote: true });
+    if (previous && page.note !== note) {
+      page = await ensureNote(store, claim, scope, page, note);
+      previous = verified(page);
+    }
     const model = withInlineProgress(previous?.model ?? { planWikiId: planId, scope, progress: [], changes: [] }, current);
     if (previous) return update(previous, model);
     const body = renderRecord(model, planUrl);
-    return attempt(claim, [scope, 'create-record', planId],
+    let createdPage = await attempt(claim, [scope, 'create-record', planId],
       () => store.run('create_wiki', { name: recordTitle, note, parent_wiki_id: planId, creator: actor, markdown_description: body }),
-      async () => {
-        const readback = await find();
-        return readback && same(readback.model, model) && readback;
+      async written => {
+        let found = await findPage();
+        if (!found) {
+          const id = createdWikiId(written);
+          if (id) found = await store.byId(id);
+        }
+        if (!found) return null;
+        const parsed = verified(found, { allowMissingNote: true });
+        return same(parsed.model, model) && found;
       });
+    if (createdPage.note !== note) {
+      createdPage = await ensureNote(store, claim, scope, createdPage, note);
+    }
+    return verified(createdPage);
   }
   return { ensure, find, update };
 }
@@ -451,9 +523,16 @@ function archiveNote(wikiId, baseline) {
   return '执行计划归档 · ' + wikiId + ' · ' + baseline;
 }
 
-async function lookupArchive(store, wikiId, revision, baseline) {
+async function lookupArchive(store, wikiId, revision, baseline, archiveTitle = null) {
   const legacyTitle = '历史 ' + (revision ? 'r' + revision : '草稿') + ' · ' + baseline;
-  return await store.byNote(archiveNote(wikiId, baseline), wikiId) ?? await store.byName(legacyTitle, wikiId);
+  let found = await store.byNote(archiveNote(wikiId, baseline), wikiId) ?? await store.byName(legacyTitle, wikiId);
+  if (!found && archiveTitle) {
+    const rows = await store.byNameUnderParent(archiveTitle, wikiId);
+    const matches = rows.filter(row => typeof row.markdown_description === 'string' && hash(row.markdown_description) === baseline);
+    must(matches.length <= 1, '归档页重复，须人工核对');
+    if (matches.length === 1) found = await store.byId(asId(matches[0].id));
+  }
+  return found;
 }
 
 function manualStartCommand(url, revision, delivery, selectionText = '') {
@@ -491,7 +570,8 @@ async function readConfirmed(scope, state, store) {
     const { model: { progress, changes }, ...record } = await recordStorage(store, scope, result.wikiId).find(current.record.id);
     return { ...result, executionRecord: { ...record, progress, changes } };
   }
-  const { history } = parts(current.markdown);
+  const { heading, history } = parts(current.markdown);
+  must(Boolean(heading), '执行与变更记录子页尚未创建或挂链（WIKI_VERIFIED_RECORD_PENDING），请先用原 SAVE 恢复后再 READ/START');
   return { ...result, executionRecord: { wikiId: null, wikiUrl: null, pageSha256: null,
     progress: parseInlineProgress(history, result.revision), changes: [] } };
 }
@@ -626,7 +706,7 @@ export async function runStoryWiki(mode, input, call, claim = localClaim, now = 
     if (mode === 'PLAN' && input.checkAcceptancePaths === true) acceptanceReview = readAcceptanceReview(markdown, scope);
     parts(markdown);
   }
-  const state = await store.load();
+  const state = await store.load(input.approval?.title ?? null);
   if (mode === 'READ') return readConfirmed(scope, state, store);
   const { current, page, parentName, itemName } = state;
   const wikiId = asId(page?.id);
@@ -720,7 +800,8 @@ export async function runStoryWiki(mode, input, call, claim = localClaim, now = 
       bodySha256: hash(markdown), planSha256: planHash(markdown, schema) };
   };
   if (mode === 'PLAN') {
-    if (current?.markdown === markdown && state.linkedId && state.approvalCommentId) {
+    if (current?.markdown === markdown && state.linkedId && state.approvalCommentId &&
+        (draftSchema !== 4 || current.record || parts(current.markdown).heading)) {
       return { ...await readConfirmed(scope, state, store), action: 'REUSE', ...(acceptanceReview && { acceptanceReview }) };
     }
     if (draftSchema === 4 && current && current.markdown !== markdown) {
@@ -782,15 +863,27 @@ export async function runStoryWiki(mode, input, call, claim = localClaim, now = 
   if (!applied && page) {
     const baseline = approval.previousPageSha256;
     const archiveTitle = (current ? '第 ' + current.approval.revision + ' 版归档' : '草稿归档') + ' · ' + recordTime(now);
-    snapshot = await lookupArchive(store, wikiId, current?.approval.revision, baseline);
+    const expectedArchiveNote = archiveNote(wikiId, baseline);
+    const legacyArchiveTitle = '历史 ' + (current?.approval.revision ? 'r' + current.approval.revision : '草稿') + ' · ' + baseline;
+    snapshot = await lookupArchive(store, wikiId, current?.approval.revision, baseline, archiveTitle);
     if (snapshot) must(snapshot.markdown_description === page.markdown_description, '历史页已存在但与原文不同');
     else snapshot = await attempt(claim, [scope, 'archive', wikiId, baseline],
-      () => store.run('create_wiki', { name: archiveTitle, note: archiveNote(wikiId, baseline), parent_wiki_id: wikiId,
+      () => store.run('create_wiki', { name: archiveTitle, note: expectedArchiveNote, parent_wiki_id: wikiId,
         creator: actor, markdown_description: page.markdown_description }),
-      async () => {
-        const found = await lookupArchive(store, wikiId, current?.approval.revision, baseline);
+      async written => {
+        let found = await lookupArchive(store, wikiId, current?.approval.revision, baseline, archiveTitle);
+        if (!found) {
+          const id = createdWikiId(written);
+          if (id) {
+            const byCreatedId = await store.byId(id);
+            if (asId(byCreatedId.parent_wiki_id) === wikiId) found = byCreatedId;
+          }
+        }
         return found?.markdown_description === page.markdown_description && found;
       });
+    if (snapshot && snapshot.name !== legacyArchiveTitle && snapshot.note !== expectedArchiveNote) {
+      snapshot = await ensureNote(store, claim, scope, snapshot, expectedArchiveNote);
+    }
     const latest = await store.byId(wikiId);
     must(latest.name === page.name && asId(latest.parent_wiki_id) === parentWikiId &&
       latest.markdown_description === page.markdown_description, '归档后 Wiki 已变化，保留人工改动并重新确认');
@@ -811,15 +904,28 @@ export async function runStoryWiki(mode, input, call, claim = localClaim, now = 
       });
   } else if (!applied) {
     const body = pack(approval, markdown);
-    const saved = await attempt(claim, [scope, 'create'],
+    let saved = await attempt(claim, [scope, 'create'],
       () => store.run('create_wiki', { ...naming, parent_wiki_id: parentWikiId, creator: actor, markdown_description: body }),
-      async () => {
-        const found = naming.note ? await store.byNote() : await store.byName(title, parentWikiId);
+      async written => {
+        let found = naming.note ? await store.byNote() : await store.byName(title, parentWikiId);
+        if (!found) {
+          const id = createdWikiId(written);
+          if (id) {
+            const byCreatedId = await store.byId(id);
+            if (asId(byCreatedId.parent_wiki_id) === parentWikiId) found = byCreatedId;
+          }
+        }
+        if (!found && naming.note) found = await store.byScopedName(title, parentWikiId);
         return found?.name === title && found.markdown_description === body && found;
       });
+    if (naming.note && saved.note !== naming.note) {
+      saved = await ensureNote(store, claim, scope, saved, naming.note);
+    }
     savedId = asId(saved.id);
+  } else if (applied && naming.note && page && page.note !== naming.note) {
+    await ensureNote(store, claim, scope, page, naming.note);
   }
-  let verified = await store.load();
+  let verified = await store.load(title);
   must(asId(verified.page?.id) === savedId && verified.current?.approvalFingerprint === confirmedFingerprint, '固定入口和正文确认版本读回不一致');
   const savedRecords = recordsRequired && recordStorage(store, scope, savedId, claim);
   if (savedRecords && !verified.current.record) {

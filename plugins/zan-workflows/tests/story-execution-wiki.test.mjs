@@ -46,7 +46,11 @@ function fixture({ bugId, storyIds = [scope.storyId] } = {}) {
     if (hooks.noApply === tool) throw new Error('transport lost before readback');
     if (tool === 'create_wiki') {
       const id = String(++nextId);
-      pages.set(id, { ...opts, id, workspace_id });
+      const created = hooks.dropCreateNote ? { ...opts, note: '', id, workspace_id } : { ...opts, id, workspace_id };
+      pages.set(id, created);
+      if (hooks.after) await hooks.after(tool, opts);
+      if (hooks.lostAck === tool) throw new Error('ack lost');
+      return hooks.returnCreatedWiki ? wrap({ Wiki: created }) : wrap({});
     } else if (tool === 'update_wiki') {
       Object.assign(pages.get(opts.id), opts);
     } else if (tool === 'create_comments') {
@@ -716,4 +720,124 @@ test('an explicit MCP HTTP denial is retryable; an inconclusive permission timeo
       assert.deepEqual(f.writes, ['create_wiki']);
     }
   }
+});
+
+test('真实 TAPD create_wiki 丢弃 note 时自动 update_wiki 回补并完成建子页、更版归档与断网恢复', async () => {
+  for (const variant of ['returnId', 'lostAck']) {
+    const secondId = '111230010000102';
+    const f = fixture({ storyIds: [scope.storyId, secondId] });
+    f.hooks.dropCreateNote = true;
+    f.hooks.returnCreatedWiki = variant === 'returnId';
+    if (variant === 'lostAck') f.hooks.lostAck = 'create_wiki';
+
+    const r1Request = await f.confirmed(frontendInput);
+    const saved = await f.exec('SAVE', r1Request);
+    assert.equal(saved.state, 'CONFIRMED');
+    assert.equal(saved.revision, 1);
+    assert.equal(f.pages.get(saved.wikiId).note, `需求执行计划 · ${scope.storyId}`);
+    assert.equal(f.pages.get(saved.executionRecord.wikiId).note, `执行与变更记录 · ${saved.wikiId}`);
+    assert.equal((await f.exec('CHECK', r1Request)).state, 'CONFIRMED');
+    assert.deepEqual(await f.exec('READ', { wikiUrl: saved.wikiUrl }), saved);
+
+    // Same-day duplicate-title story under dropCreateNote must not collide.
+    const secondScope = { ...scope, storyId: secondId };
+    const secondReq = await f.confirmed({
+      ...frontendInput, ...secondScope, markdown: frontend.replaceAll(scope.storyId, secondId),
+    });
+    const secondSaved = await f.exec('SAVE', secondReq);
+    assert.notEqual(secondSaved.wikiId, saved.wikiId);
+    assert.equal(f.pages.get(secondSaved.wikiId).note, `需求执行计划 · ${secondId}`);
+    assert.equal(f.pages.get(secondSaved.executionRecord.wikiId).note, `执行与变更记录 · ${secondSaved.wikiId}`);
+
+    // Revision + archive creation + CHANGE + PROGRESS under dropCreateNote.
+    const change = {
+      id: 'P1.api.prefix', title: '接口服务前缀切换', proposer: '陈方杰', occurredAt: '2026-11-25 15:54',
+      detail: '后端接口迁移至新服务，调整前端调用前缀', impact: '刷新接口调用和提测验证',
+    };
+    const revisedReq = await f.confirmed({
+      ...frontendInput,
+      markdown: frontend.replace('显示营业状态', '按新服务前缀显示营业状态'),
+      expectedPageSha256: saved.pageSha256,
+      change,
+    });
+    const r2 = await f.exec('SAVE', revisedReq);
+    assert.equal(r2.revision, 2);
+    assert.equal(r2.executionRecord.changes.length, 1);
+    const archiveUrl = r2.executionRecord.changes[0].confirmation.archiveUrl;
+    const archiveId = archiveUrl.split('#')[1];
+    assert.match(f.pages.get(archiveId).note, new RegExp(`^执行计划归档 · ${saved.wikiId} · [a-f0-9]{64}$`));
+
+    const withProgress = await f.exec('PROGRESS', {
+      ...scope,
+      expectedApprovalFingerprint: r2.approvalFingerprint,
+      expectedPageSha256: r2.pageSha256,
+      expectedRecordPageSha256: r2.executionRecord.pageSha256,
+      progressAuthorized: true,
+      receiptId: 'P1.delivery.02',
+      title: '二次修补交付',
+      executor: '陈方杰',
+      entry: '完成前缀切换并合并提测',
+      evidence: 'MR !2676 / Jenkins #1990',
+      changeId: change.id,
+    });
+    assert.equal(withProgress.executionRecord.progress.length, 1);
+    assert.equal(withProgress.executionRecord.progress[0].changeId, change.id);
+  }
+});
+
+test('create_wiki 丢 note 且 note 回补中断时，CHECK 识别缺子页、SAVE 原位恢复不重复建页', async () => {
+  const f = fixture();
+  f.hooks.dropCreateNote = true;
+  f.hooks.returnCreatedWiki = true;
+  const request = await f.confirmed(frontendInput);
+  f.hooks.deny = 'update_wiki';
+  await assert.rejects(f.exec('SAVE', request), { code: 'WRITE_REJECTED' });
+  const createdIds = [...f.pages.keys()].filter(id => id !== scope.parentWikiId);
+  assert.equal(createdIds.length, 1);
+  assert.equal(f.pages.get(createdIds[0]).note, '');
+  assert.equal((await f.exec('CHECK', request)).state, 'WIKI_VERIFIED_RECORD_PENDING');
+  delete f.hooks.deny;
+  const recovered = await f.exec('SAVE', request);
+  assert.equal(recovered.wikiId, createdIds[0]);
+  assert.equal(f.pages.get(recovered.wikiId).note, `需求执行计划 · ${scope.storyId}`);
+  assert.equal(f.pages.get(recovered.executionRecord.wikiId).note, `执行与变更记录 · ${recovered.wikiId}`);
+  assert.equal((await f.exec('CHECK', request)).state, 'CONFIRMED');
+});
+
+test('新版执行计划缺少执行与变更记录子页时，即使已手补回链评论，READ/START 也必须阻断', async () => {
+  const f = fixture();
+  const request = await f.confirmed(frontendInput);
+  f.hooks.after = (tool, opts) => {
+    if (tool === 'create_wiki' && opts.name === request.approval.title) f.hooks.deny = 'create_wiki';
+  };
+  await assert.rejects(f.exec('SAVE', request), { code: 'WRITE_REJECTED' });
+  delete f.hooks.after;
+  delete f.hooks.deny;
+
+  const planId = [...f.pages.keys()].find(id => id !== scope.parentWikiId);
+  const wikiUrl = `https://www.tapd.cn/123/markdown_wikis/show/#${planId}`;
+  // Simulate manually posting the Story backlink & approval comment while bypassing SAVE.
+  f.comments.push({
+    id: '999',
+    workspace_id: scope.workspaceId,
+    entry_type: 'stories',
+    entry_id: scope.storyId,
+    author: input.actor,
+    description: `需求开发执行文档：[${wikiUrl}](${wikiUrl}) ｜ 执行计划版本确认：${planId}:r1:${request.confirmedFingerprint}`,
+  });
+
+  assert.equal((await f.exec('CHECK', request)).state, 'WIKI_VERIFIED_RECORD_PENDING');
+  await assert.rejects(f.exec('READ', { wikiUrl }), /执行与变更记录子页尚未创建或挂链/);
+  await assert.rejects(f.exec('START', { wikiUrl, startMode: 'MANUAL', startup: { submit: false, build: false } }), /执行与变更记录子页尚未创建或挂链/);
+  const replan = await f.exec('PLAN', frontendInput);
+  assert.equal(replan.state, 'PREVIEW');
+  assert.ok(replan.operations.includes('UPSERT_EXECUTION_RECORD_WIKI'));
+  assert.ok(replan.operations.includes('LINK_EXECUTION_RECORD_WIKI'));
+
+  const repaired = await f.exec('SAVE', request);
+  assert.equal(repaired.wikiId, planId);
+  assert.ok(repaired.executionRecord.wikiId);
+  assert.equal((await f.exec('READ', { wikiUrl })).executionRecord.wikiId, repaired.executionRecord.wikiId);
+  const started = await f.exec('START', { wikiUrl, startMode: 'MANUAL', startup: { submit: false, build: false } });
+  assert.equal(started.executionRecord.wikiId, repaired.executionRecord.wikiId);
 });
