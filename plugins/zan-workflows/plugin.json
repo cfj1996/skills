@@ -1,7 +1,7 @@
 {
   "name": "zan-workflows",
   "displayName": "Zan Workflows",
-  "version": "0.4.20",
+  "version": "0.4.21",
   "description": "TAPD Bug repair and requirement development with conversation review, confirmed Wiki Plans, scripted delivery, and GitLab MR review.",
   "logo": "assets/logo.png",
   "suggestedPrompts": [

@@ -28,9 +28,11 @@ and failed/unknown writes, missing authority or explicit IMPLEMENT restrictions
 cannot use this route to continue delivery.
 
 Use current requirement/acceptance references and confirmed amendments to
-identify behaviors to preserve, change or remove. Existing code and reference
-implementations do not override those requirements. For adopted Zan projects,
-reuse the effective `ZAN-SCOPE-MINIMAL-001` rule from the verified context.
+identify behaviors to preserve, change or remove. Existing code and reference implementations do not override those requirements.
+For `adopted` Zan projects, apply [Zan 合规审核](../../merge-request-review/references/zan-conformance.md)
+using the deepest target `AGENTS.md`, `StandardAdoption`, active `exceptions`,
+and `manifests/task-routing.yaml` routes for every changed file/hunk (including
+`ZAN-SCOPE-MINIMAL-001` and state/data review via `governance/state-data-review.md`).
 
 Implement the smallest coherent change in observable behavior slices. Check
 the assumption most likely to invalidate the approach first, then verify each
@@ -45,7 +47,11 @@ only when it can expose a different failure or is a required acceptance case.
 Before verification, apply [local verification budgets](../../../references/local-verification.md):
 inspect the project's runtime and actual script scope, then select the smallest
 sufficient behavior tests/reproduction and affected file/package checks. Do not
-automatically chain whole-project lint, typecheck and build after development.
+automatically chain unrelated whole-project lint and build after development.
+For `adopted` Zan projects, however, `AGENTS.md` / `StandardAdoption`-declared
+`typeCheckCommand` and contract check commands (e.g. `contract:check`, plus
+`contract:release-check` when API/contract files change) are required project
+checks — never skip them or substitute Vite/build/unit tests for `typecheck`.
 Apply its project-check selection matrix: absent checks create no installation
 work; diagnose existing configuration failures once and distinguish optional
 gaps from actual required-check or delivery blockers. Do not repair an unrelated
@@ -79,10 +85,12 @@ For delegated work, the lead reconciles actual task/path changes and verificatio
 coverage before review. Worker self-checks are evidence, not independent review.
 Before assigning a reviewer, apply [实现评审复用](../../../references/change-consistency.md#实现评审复用).
 Carry forward a current independent pass covering the selected change. Where review
-is due, group the open scope into one `POST_CHANGE_REVIEW` per repository. Supply the
-[change-reviewer](../agents/change-reviewer.md) with the full diff, approved Plan/brief,
-repository/branch, behavior expectations and their sources, risks, verification results
-and gaps. Include earlier findings and the affected delta on rework. Independent
+is due, group the open scope into one `POST_CHANGE_REVIEW` per repository. Supply the [change-reviewer](../agents/change-reviewer.md) with the full diff,
+approved Plan/brief, repository/branch, behavior expectations and their sources,
+risks, verification results and gaps; for `adopted` Zan scopes also pass the
+verified `AGENTS.md`/`StandardAdoption` classification, matched `task-routing.yaml`
+routes/resources, active `exceptions`, and declared `typecheck`/contract check
+receipts. Include earlier findings and the affected delta on rework. Independent
 repositories still need their applicable integration acceptance.
 For a specifically approved predecessor-output node, identify that exact purpose
 and provider scope in this review. Obtain independent review of the provider's

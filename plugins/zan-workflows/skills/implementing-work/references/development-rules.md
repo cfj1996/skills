@@ -27,7 +27,15 @@ Do not edit until all are true:
 - Bug `NO_CHANGE` proves both active status and the verified repair handler;
   an already-active Bug still owned by a tester needs an authorized correction.
   A waiting-test continuation preserves both state and owner;
-- overlapping pre-existing changes have been reconciled or block the work.
+- overlapping pre-existing changes have been reconciled or block the work; and
+- for any target repository/subproject whose path or knowledge declares Zan
+  adoption, read the deepest applicable `AGENTS.md` and `StandardAdoption`,
+  classify it via [Zan 合规审核](../../merge-request-review/references/zan-conformance.md)
+  (works uniformly across Codex, Antigravity, and other hosts even when nested
+  `AGENTS.md` is not auto-loaded), route planned files/signals through
+  `manifests/task-routing.yaml` to load applicable `rules/`, `bindings/`,
+  `recipes/`, and active `exceptions` (including exit criteria when touching
+  legacy code), and stop if adoption is `misconfigured` or `unknown`.
 
 For one Bug spanning repositories, apply the definition/repository/scope checks
 to the whole confirmed `work_definitions` set before the first write. Use one
@@ -61,6 +69,9 @@ working changes. Multiple Bugs may share the same confirmed branch.
 - Follow [本地验证范围与资源预算](../../../references/local-verification.md)
   for project-native checks: affected scope first, explicit reasons for full
   checks, bounded execution and one heavy command at a time across workers.
+  For `adopted` Zan projects, declared `typeCheckCommand` and contract checks
+  (such as `contract:check`, plus `contract:release-check` when API/contract
+  files change) are mandatory project checks, not optional full-repo runs.
   A tool wait timeout alone does not terminate a check. Preserve required-check
   blockers; do not retry OOM/timeouts with larger heaps or unchanged commands.
 - Never claim an unrun check passed. Report unavailable or failing required

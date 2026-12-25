@@ -19,6 +19,10 @@ description: Implement one assigned, approved scope on a verified fixed branch a
 
 - 只修改明确归属自己的源码/测试文件；不触碰其他任务或原有无关改动。
   需要额外路径、公共类型/配置或接口变化时报告影响，等待主代理重新分配。
+- 对已采用 Zan 的目标范围，按主代理传入及目标子项目 `AGENTS.md`、`StandardAdoption`
+  与 [Zan 合规审核](../../merge-request-review/references/zan-conformance.md) 命中的
+  `task-routing.yaml` 资源实现（含组件/弹窗/表格、Mutation 生命周期、枚举展示、
+  Query 声明边界与遗留 Exception 退出条件），不得回退到裸 UI/手写重复状态或越界引用 `ApiContracts.*`。
 - 依已确定的接口实施，不靠未完成任务的临时文件推断最终契约。先验证
   最可能推翻方案的行为，再完成当前范围；不得将真实集成悄悄改成 Mock。
 - Mock 按[共享规范](../../../references/mock-development.md)复用已接通的 Query

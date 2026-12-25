@@ -31,6 +31,10 @@ Inspect approved scope/Plan/brief, repo/branch baseline, exact final diff (inclu
    - Subagent work requires writers stopped, verified ownership, and integrated cross-diff review (self-review is not independent approval).
    - Multi-repo Bug reviews cover only this repo's diff; caller must gather passing reviews for all repos + cross-repo acceptance before publishing one final record.
    - Predecessor package/test-service provider reviews follow [dependency-output rules](../../../references/execution-checklist.md#前置依赖产出与整体完成): verify local code/checks/shared status/owner readbacks while keeping deferred cross-repo acceptance and final comment review explicit.
+8. **Zan Conformance (Adopted Scopes)**:
+   - Apply [zan-conformance.md](../../merge-request-review/references/zan-conformance.md) identically to MR review: verify the deepest target `AGENTS.md` and `StandardAdoption` via `classify-adoption` (`not-adopted` skips the matrix; `misconfigured`/`unknown` fails review as a governance blocker).
+   - For `adopted`, route every changed file/hunk through `manifests/task-routing.yaml` and read every matched `read` resource (including `rules/`, `bindings/`, `recipes/`, and `governance/state-data-review.md`). Check applicable `MUST`/`SHOULD` rules (e.g. `ZAN-STATE-001` ownership, `overlay-form`/`dialog-table-select` bindings, `ZAN-CMD-001`/`ZAN-MUTATION-001`/`ZAN-FEEDBACK-001`, `ZAN-QUERY-DECLARATION-001`/`ApiContracts.*`, `ZAN-ENUM-FALLBACK-001`/`ZAN-ENUM-PRESENTATION-001`), active `exceptions` exit criteria when modifying legacy APIs (`ZAN-QUERY-CONTRACT-001`), and declared `typeCheckCommand` / contract check receipts (`ZAN-QUERY-TYPECHECK-001`).
+   - Any `MUST fail/unknown` blocks review: report `<ZAN-RULE-ID|zan-status> @ <file:line or hunk>: <原因>` (most important first). Do not pass `adopted` scopes on lint/unit-test/build alone.
 
 Mark material missing observations as `证据不足`.
 

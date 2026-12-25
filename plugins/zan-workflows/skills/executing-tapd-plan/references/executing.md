@@ -7,7 +7,7 @@
 1. 从 Wiki URL 取空间与页面 ID，读取页内版本记录里的工作项类型、完整 ID 和父目录。若给的是工作项链接，则用“需求开发执行文档”定位 Story 执行页，用“Bug 修复执行文档”定位 Bug 执行页。按目录配置、原工作项回链和版本确认记录核对实际归属。同名 Story 或 Bug 按各自的 ID 定位。
 2. 按 [Wiki 存取契约](../../collecting-requirements/references/wiki-storage.md) 用正式 Wiki 链接调用 `READ`，也可用准确空间、`storyId` 或 `bugId`、目录读回。要求返回 `CONFIRMED`，核对原链接、实际工作项、唯一回链、正式页 ID，以及工作项确认评论 `approvalCommentId` 绑定的版本和 `approvalFingerprint`。首次保存时同一条工作项评论可同时承载回链和版本确认，修订后读取最新版本的确认评论。归档页、复制的 Markdown、其他工作项同名页或提测 Wiki 都不能作为开工入口。`READ` 已用 [Markdown 校验器](../../collecting-requirements/scripts/validate-plan.mjs) 检查索引、父子关系与引用。执行记录中的文字不参与决定范围。
 3. 从正式正文选择本轮授权的 P/M/F、关联的项目级 D、UI/TC、实施顺序、依赖和跨项目验收。用户限定某个 F 时，只核验前置产物，额外需要开发的前置 F 必须已有授权。用户仅要求评审、展示或重新确认时，返回只读结果。
-4. 用各 P 固定的仓库地址、分支动作、基线 ref/SHA、入口文件或符号及规范来源，读回当前 Git 根目录、origin、HEAD、refs、工作区差异与项目规则。对照 D 的依据核实当期契约、配置及环境。记录写入前基线，续接时按下节核对已完成的效果。
+4. 用各 P 固定的仓库地址、分支动作、基线 ref/SHA、入口文件或符号及规范来源，读回当前 Git 根目录、origin、HEAD、refs、工作区差异与项目规则（采用 Zan 时按 [Zan 合规审核](../../merge-request-review/references/zan-conformance.md) 核对最深层 `AGENTS.md`、`StandardAdoption`、Exception 退出条件与 `task-routing.yaml` 命中资源）。对照 D 的依据核实当期契约、配置及环境。记录写入前基线，续接时按下节核对已完成的效果。
 5. 用最新需求、接口契约及实际源码核对已保存的实施正文。发现正文有差异时按下节同步，标出受影响的 F/TC、可继续的范围与解除条件。
 
 ## 新会话从哪里继续
@@ -56,7 +56,7 @@
 
 ## 开发收尾
 
-停止相关写入后，核对每个仓库从基线到当前的完整待交付差异及未提交内容指纹。按[实现评审复用](../../../references/change-consistency.md#实现评审复用)判断已有独立评审的覆盖。首次由一位[只读评审者](../../implementing-work/agents/change-reviewer.md)在同一轮 `POST_CHANGE_REVIEW` 核对 UI、功能和适用的 Zan 等项目规范。提供本轮确认的会话方案或 Wiki 版本、各 F 的决策依据、diff、影响、TC 原始证据及跨项目验收。续修时聚焦变更影响和上轮遗留项。范围、实现设计和测试须同时通过。
+停止相关写入后，核对每个仓库从基线到当前的完整待交付差异及未提交内容指纹。按[实现评审复用](../../../references/change-consistency.md#实现评审复用)判断已有独立评审的覆盖。首次由一位[只读评审者](../../implementing-work/agents/change-reviewer.md)在同一轮 `POST_CHANGE_REVIEW` 核对 UI、功能和适用的 Zan 等项目规范（`adopted` 范围复用 [Zan 合规审核](../../merge-request-review/references/zan-conformance.md)，含声明的 `typecheck` / 契约检查回执与 `MUST` 违例阻断）。提供本轮确认的会话方案或 Wiki 版本、各 F 的决策依据、diff、影响、TC 原始证据及跨项目验收。续修时聚焦变更影响和上轮遗留项。范围、实现设计和测试须同时通过。
 
 独立评审按所选视觉 TC 核对参考、实际画面、观察结果及当前计划和代码版本。所有适用视觉用例都有当前版本的通过回执后给 `REVIEWED`。使用[视觉验收回执](../../collecting-requirements/references/wiki-storage.md#视觉验收回执)回填或交接。连续提测、逐项合并和测试构建会校验所选仓库的逐条回执。
 
