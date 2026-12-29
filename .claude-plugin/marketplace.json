@@ -1,0 +1,21 @@
+{
+  "name": "cfj-skills",
+  "owner": {
+    "name": "Local developer"
+  },
+  "metadata": {
+    "description": "Zan Workflows plugin marketplace for TAPD delivery, local change review, and GitLab MR review.",
+    "version": "0.4.21"
+  },
+  "plugins": [
+    {
+      "name": "zan-workflows",
+      "description": "TAPD Bug repair, requirement development, pre-MR local review, scripted test delivery, and GitLab MR review.",
+      "version": "0.4.21",
+      "author": {
+        "name": "Local developer"
+      },
+      "source": "./plugins/zan-workflows"
+    }
+  ]
+}

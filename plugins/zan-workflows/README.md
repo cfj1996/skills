@@ -10,6 +10,7 @@
 | [Bug 修复](skills/fixing-bug/SKILL.md) | 会话展示完整修复方案，确认后就地开工（按需保存 Wiki） | 凭已保存的执行 Wiki 链接开工 |
 | [直接提测](skills/submitting-for-test/SKILL.md) | 对已评审改动执行测试分支交付、构建、提测 Wiki 与 TAPD 登记 | 复用原范围与回执续接 |
 | [上线发布](skills/going-live/SKILL.md) | 主线合并、工具包正式发布与上线 Wiki | 清理本地环境需单独确认 |
+| [开发期本地评审](skills/local-change-review/SKILL.md) | 开发完成或提测前，按 MR Review 同口径只读预审当前分支/工作区改动（含 Zan 合规、Mock 与分支健康） | 整改后可随时复审 |
 | [MR 评审](skills/merge-request-review/SKILL.md) | 指定 MR / 项目 / 本人待处理 MR 审核与受控合并 | — |
 
 ## 阶段职责（按需加载）
@@ -62,18 +63,31 @@ node scripts/start-mcp.mjs tapd-mcp --check
 node scripts/prepare-mcp-bins.mjs
 ```
 
-## 安装与更新（Codex）
+## 安装与更新（Codex / Claude Code / Antigravity）
+
+推荐使用 `project-knowledge` 提供的交互式多端安装/更新脚本（先选动作与 Agent App，再确认执行）：
 
 ```bash
-# 团队 Git 来源安装 / 更新
+cd ${WORKSPACE_ROOT}/project-knowledge
+npm run agent-plugins:install
+```
+
+也可按各平台手动执行：
+
+```bash
+# Codex（团队 Git 来源安装 / 更新）
 codex plugin marketplace add cfj1996/skills --sparse .agents/plugins
 codex plugin add zan-workflows@cfj-skills
 codex plugin marketplace upgrade cfj-skills
 
-# 本地仓库测试安装
-codex plugin marketplace add /absolute/path/to/skills
-codex plugin add zan-workflows@cfj-skills --json
-codex plugin list --marketplace cfj-skills --json
+# Claude Code
+claude plugin marketplace add /absolute/path/to/skills
+claude plugin install zan-workflows@cfj-skills
+
+# Antigravity (agy)
+agy plugin validate /absolute/path/to/skills/plugins/zan-workflows
+agy plugin install /absolute/path/to/skills/plugins/zan-workflows
+# 或写入全局 ~/.gemini/config/plugins.json 引用本地 skills/plugins（git pull 即更新）
 ```
 
 ## 常用调用示例
@@ -83,6 +97,7 @@ codex plugin list --marketplace cfj-skills --json
 使用 $collecting-requirements 只在会话中评审 <需求或 Bug URL> 的项目、功能点与数据缺口。
 使用 $executing-tapd-plan 执行 <执行 Wiki URL>。
 使用 $developing-requirement 开发这个需求：<TAPD URL>。先完成代码，我检查后再提测。
+使用 $local-change-review 评审当前分支与工作区改动（开发期/提测前自检，按 MR Review 同口径检查 Zan 规范与 Mock）。
 修复完成后合并到 dev，并构建项目测试环境。
 ```
 

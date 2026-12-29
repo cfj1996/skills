@@ -46,12 +46,14 @@ only when it can expose a different failure or is a required acceptance case.
 
 Before verification, apply [local verification budgets](../../../references/local-verification.md):
 inspect the project's runtime and actual script scope, then select the smallest
-sufficient behavior tests/reproduction and affected file/package checks. Do not
-automatically chain unrelated whole-project lint and build after development.
-For `adopted` Zan projects, however, `AGENTS.md` / `StandardAdoption`-declared
-`typeCheckCommand` and contract check commands (e.g. `contract:check`, plus
-`contract:release-check` when API/contract files change) are required project
-checks — never skip them or substitute Vite/build/unit tests for `typecheck`.
+sufficient behavior tests/reproduction and affected file/package checks. Avoid
+running project-level whole-repo `lint`, `build`, or heavy full-project
+`typecheck` by default (do not hardcode them as automatic post-dev steps, and
+only run them when explicitly requested or when a concrete uncovered risk
+requires it). For `adopted` Zan projects, prioritize fast contract checks (e.g.
+`contract:check`, plus `contract:release-check` when API/contract files change);
+run full-project `typeCheckCommand` only on demand or defer honestly to CI/Jenkins
+without claiming it passed locally or substituting Vite/build/unit tests for it.
 Apply its project-check selection matrix: absent checks create no installation
 work; diagnose existing configuration failures once and distinguish optional
 gaps from actual required-check or delivery blockers. Do not repair an unrelated
@@ -89,8 +91,8 @@ is due, group the open scope into one `POST_CHANGE_REVIEW` per repository. Suppl
 approved Plan/brief, repository/branch, behavior expectations and their sources,
 risks, verification results and gaps; for `adopted` Zan scopes also pass the
 verified `AGENTS.md`/`StandardAdoption` classification, matched `task-routing.yaml`
-routes/resources, active `exceptions`, and declared `typecheck`/contract check
-receipts. Include earlier findings and the affected delta on rework. Independent
+routes/resources, active `exceptions`, and lightweight contract-check (plus any
+on-demand `typecheck`) receipts. Include earlier findings and the affected delta on rework. Independent
 repositories still need their applicable integration acceptance.
 For a specifically approved predecessor-output node, identify that exact purpose
 and provider scope in this review. Obtain independent review of the provider's

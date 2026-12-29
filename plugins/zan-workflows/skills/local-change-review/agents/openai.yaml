@@ -1,0 +1,4 @@
+interface:
+  display_name: "zan: 开发期本地评审"
+  short_description: "在开发阶段或提测前按 MR Review 同口径只读审查当前分支与工作区改动（含 Zan 合规与 Mock 检查）"
+  default_prompt: "使用 $local-change-review 对当前仓库的本地改动（含未提交与相对主干的提交）执行开发期只读评审，先运行预检脚本识别受影响子项目的 StandardAdoption 与 task-routing.yaml 必读规范，按 MR Review 同口径输出阻塞问题、Zan 合规矩阵与最小整改清单。"

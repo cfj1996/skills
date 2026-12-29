@@ -27,9 +27,13 @@ class ZanConformanceRoutingTests(unittest.TestCase):
             ("skills/implementing-work/agents/change-reviewer.md", "classify-adoption"),
             ("skills/implementing-work/agents/change-reviewer.md", "ZAN-QUERY-TYPECHECK-001"),
             ("skills/implementing-work/agents/change-reviewer.md", "ZAN-QUERY-CONTRACT-001"),
+            ("skills/local-change-review/SKILL.md", "merge-request-review/references/zan-conformance.md"),
+            ("skills/local-change-review/SKILL.md", "merge-request-review/references/review-checklist.md"),
+            ("skills/local-change-review/SKILL.md", "local-review-preflight.mjs"),
             ("skills/submitting-for-test/references/execution-procedure.md", "merge-request-review/references/zan-conformance.md"),
             ("references/local-verification.md", "typeCheckCommand"),
             ("references/local-verification.md", "contract:release-check"),
+            ("references/local-verification.md", "尽可能不跑项目级全仓"),
         ]
         for relative_path, needle in targets:
             with self.subTest(path=relative_path, needle=needle):

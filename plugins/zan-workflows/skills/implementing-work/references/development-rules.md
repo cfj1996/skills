@@ -67,11 +67,15 @@ working changes. Multiple Bugs may share the same confirmed branch.
   relevant to this change. Concrete risks determine exceptional, compatibility
   and preserved-behavior cases, including for a narrow change.
 - Follow [本地验证范围与资源预算](../../../references/local-verification.md)
-  for project-native checks: affected scope first, explicit reasons for full
-  checks, bounded execution and one heavy command at a time across workers.
-  For `adopted` Zan projects, declared `typeCheckCommand` and contract checks
-  (such as `contract:check`, plus `contract:release-check` when API/contract
-  files change) are mandatory project checks, not optional full-repo runs.
+  for project-native checks: affected scope first, avoid running heavy
+  project-level `lint`, `build`, or full-repo `typecheck` unless explicitly
+  requested or needed for a concrete uncovered risk (never hardcode them as
+  unconditional local runs, nor forbid them when genuinely needed), and run one
+  heavy command at a time with bounded execution when triggered.
+  For `adopted` Zan projects, fast contract checks (such as `contract:check`,
+  plus `contract:release-check` when API/contract files change) remain priority
+  local checks; heavy full-project `typeCheckCommand` is run on demand or
+  deferred to CI/Jenkins with scope stated honestly.
   A tool wait timeout alone does not terminate a check. Preserve required-check
   blockers; do not retry OOM/timeouts with larger heaps or unchanged commands.
 - Never claim an unrun check passed. Report unavailable or failing required

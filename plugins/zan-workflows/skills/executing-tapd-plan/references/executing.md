@@ -56,7 +56,7 @@
 
 ## 开发收尾
 
-停止相关写入后，核对每个仓库从基线到当前的完整待交付差异及未提交内容指纹。按[实现评审复用](../../../references/change-consistency.md#实现评审复用)判断已有独立评审的覆盖。首次由一位[只读评审者](../../implementing-work/agents/change-reviewer.md)在同一轮 `POST_CHANGE_REVIEW` 核对 UI、功能和适用的 Zan 等项目规范（`adopted` 范围复用 [Zan 合规审核](../../merge-request-review/references/zan-conformance.md)，含声明的 `typecheck` / 契约检查回执与 `MUST` 违例阻断）。提供本轮确认的会话方案或 Wiki 版本、各 F 的决策依据、diff、影响、TC 原始证据及跨项目验收。续修时聚焦变更影响和上轮遗留项。范围、实现设计和测试须同时通过。
+停止相关写入后，核对每个仓库从基线到当前的完整待交付差异及未提交内容指纹。按[实现评审复用](../../../references/change-consistency.md#实现评审复用)判断已有独立评审的覆盖。首次由一位[只读评审者](../../implementing-work/agents/change-reviewer.md)在同一轮 `POST_CHANGE_REVIEW` 核对 UI、功能和适用的 Zan 等项目规范（`adopted` 范围复用 [Zan 合规审核](../../merge-request-review/references/zan-conformance.md)，含轻量契约检查回执与 `MUST` 违例阻断；项目级 `lint`/`build`/`typecheck` 默认尽量不跑、按实际风险或用户要求决定）。提供本轮确认的会话方案或 Wiki 版本、各 F 的决策依据、diff、影响、TC 原始证据及跨项目验收。续修时聚焦变更影响和上轮遗留项。范围、实现设计和测试须同时通过。
 
 独立评审按所选视觉 TC 核对参考、实际画面、观察结果及当前计划和代码版本。所有适用视觉用例都有当前版本的通过回执后给 `REVIEWED`。使用[视觉验收回执](../../collecting-requirements/references/wiki-storage.md#视觉验收回执)回填或交接。连续提测、逐项合并和测试构建会校验所选仓库的逐条回执。
 

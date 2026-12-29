@@ -95,7 +95,8 @@ and implementation evidence. The executors verify writes and read back their res
    Match the full pending delivery and continuation delta to the approved
    behavior, impact and verification facts. For `adopted` Zan scopes, confirm
    the current `REVIEWED` handoff still covers [Zan 合规审核](../../merge-request-review/references/zan-conformance.md)
-   `MUST` checks and declared `typecheck` / contract-check receipts. Stale evidence reopens affected
+   `MUST` checks and applicable lightweight contract-check receipts (without forcing
+   project-level local `lint`/`build`/`typecheck` unless explicitly required or needed for uncovered risk). Stale evidence reopens affected
    checks before any delivery write, including developer edits on the same page.
 2. Resolve `deployment_mode` per repository. For `DEPLOY`, resolve the
    [registered test Job](deployment-and-confirmation.md#registered-test-job)

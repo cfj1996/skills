@@ -22,7 +22,7 @@
     "defaultPrompt": [
       "Route $developing-requirement and $fixing-bug to $collecting-requirements. Use SESSION by default for Bug repairs and TAPD_PLAN by default for Story development; Save a Bug execution Wiki only when requested. Execute saved Plans with $executing-tapd-plan.",
       "Use $submitting-for-test for 直接提测 of already reviewed work (test-branch delivery, selected build, test Wiki, and TAPD registration).",
-      "Use $going-live for production release, or $merge-request-review for GitLab MR review."
+      "Use $local-change-review for pre-MR/pre-test local review, $going-live for production release, or $merge-request-review for GitLab MR review."
     ]
   }
 }
