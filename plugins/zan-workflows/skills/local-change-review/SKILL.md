@@ -18,10 +18,12 @@ description: Review local uncommitted and committed branch changes during develo
 ```bash
 node <plugin-root>/skills/local-change-review/scripts/local-review-preflight.mjs \
   --repo <repo-path> \
-  --target-kind <dev|test|main>
+  --target-kind <dev|test|main> \
+  --scope <branch|working|staged>
 ```
 
 - `--target-kind` 默认 `dev`（开发期自检）；准备提测合 `dev/develop` 时用 `test`；准备提 `master/main` MR 前预审用 `main`。
+- `--scope` 默认 `branch`（全分支相对基线提交 + 工作区改动）；若当前分支含前置提交、只需聚焦本次未提交或已暂存改动，传 `--scope working` 或 `--scope staged`。
 - 可选 `--base <ref>` 覆盖默认基线（默认自动解析 `origin/HEAD` → `origin/master` → `origin/main` → `master` → `main`）；可选 `--project-knowledge <path>` 显式指定知识库目录。
 - 若存在多仓改动，对每个仓库分别执行预检并分别汇总，不把一个仓的结论推广到另一个仓。
 
@@ -52,9 +54,14 @@ node <plugin-root>/skills/local-change-review/scripts/local-review-preflight.mjs
    - 检查是否已混入提测分支历史污染（会在合 `master` 时硬阻断）；
    - 若明显落后主干（如落后数十个提交），提前提示风险。
 
-## 3. 独立核验源码与 Diff
+## 3. 独立核验源码与 Diff（只读下游、锁死整改边界）
 
-- 对预检列出的全部业务变更文件读取实际 Diff 与必要调用链源码（已提交改动看 `git diff <base>...HEAD`，未提交改动看 `git diff HEAD` 及未跟踪文件内容）。
+- 对预检列出的全部业务变更文件读取实际 Diff 与必要调用链源码（按 `--scope` 核验对应 `git diff` 与未跟踪文件内容）。
+- **只读上下文 ≠ 阻断整改范围**：允许只读同文件与下游调用方来核查破坏性影响，但**阻断项必须严格受限于已确认清单/本轮目标及本次改动直接引入或恶化的缺陷/违规**：
+  - 本次改动意外破坏下游既有行为/契约 → 判阻断，优先给出**在当前改动内保持向后兼容**的最小改法，不顺带要求改造下游；
+  - 需求本身变更契约、无法单边兼容 → 判阻断并列出受影响下游，提示**回退用户确认是否扩大清单**，不擅自要求顺手改下游；
+  - 同文件或下游原有历史隐患、以及借“抽离 composable / 重构存量状态机 / 扩成全站公共层转换”等超出本轮目标的重构建议 → **禁止判阻断**，仅可在「非阻断后续提醒」中简述（默认不动）；
+  - `adopted` 范围的 Zan 违规仅针对本次改动引入或明确命中 `exceptions.exitCriteria` 的问题阻断，不把老文件未触及的存量结构判为阻断。
 - 仅在已确认具体缺陷或违反适用 `MUST` 规则时判为阻断；按高信噪比原则合并同根因问题，给出精确 `file:line`（或 `diff hunk`）、规则 ID / 成立条件与最小整改方案。
 - 涉及高风险改动（鉴权/租户、金额/订单/结算/库存、破坏性写入、持久化迁移、公共包导出或跨模块大改动）时，按 `HIGH` 风险深度追踪完整调用链与异常恢复路径。
 
@@ -66,8 +73,8 @@ node <plugin-root>/skills/local-change-review/scripts/local-review-preflight.mjs
    - 评审阶段：`开发期自检 (dev)` / `提测前预审 (test)` / `合主干前预审 (main)`
    - 代码结论：`通过` / `不通过` / `未完成`
    - 仓库/分支/基线：`repo`、`branch`、相对 `base` 变更文件数、Zan 接入状态（按受影响范围列出）
-2. **必须修复（阻断，按严重度排序）**：每条注明 `[规则ID 或 缺陷类别] path:line — 问题、影响、最小改法`。
+2. **必须修复（阻断，严格限于本次改动引入/恶化的问题或必改遗漏，按严重度排序）**：每条注明 `[规则ID 或 缺陷类别] path:line — 问题、影响、最小改法`（若需动清单外下游，标注「需先请用户确认扩范围」）。
 3. **Zan 合规矩阵**（仅 `adopted` 范围输出；`not-adopted` 一句话说明跳过即可）：
    `| Rule ID | Level | Changed evidence | Exception | Result | Verification |`
-4. **分支健康 / Mock / 治理提醒**（含非阻断 `SHOULD` 建议与提测/合主干前注意点）。
+4. **分支健康 / Mock / 治理提醒 & 非阻断存量备注**（含非阻断 `SHOULD` 建议、顺带发现的存量隐患【明确标注默认不动】与提测/合主干前注意点）。
 5. **下一步建议**：明确列出最少整改步骤；若用户希望直接按清单修复，等待用户确认后再修改源码。

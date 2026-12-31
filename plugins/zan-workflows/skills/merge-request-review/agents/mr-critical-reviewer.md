@@ -26,9 +26,14 @@ signals: authorization/isolation, calculations, destructive changes, data
 migrations, concurrency/idempotency, public API/exports, or deployment behavior.
 Check engineering design and compatibility against verified requirements and
 project constraints; explain why a local fix is insufficient before requesting
-redesign. Keep build/test evidence, CI, discussions, approvals, conflicts and
-forbidden develop history as their respective gates. A registry/team list is
-not required to review a project.
+redesign. Keep read scope separate from blocking scope: trace downstream consumers
+freely, but block only on unmet scope or defects/violations introduced or worsened by
+this diff. For accidental downstream breakage, prefer backward-compatible fixes within
+the current change; for unavoidable contract breaks requiring downstream edits, flag
+affected consumers for explicit scope confirmation; never block on untouched pre-existing
+issues or demand out-of-scope refactors on narrow fixes. Keep build/test evidence, CI,
+discussions, approvals, conflicts and forbidden develop history as their respective gates.
+A registry/team list is not required to review a project.
 
 Apply Zan only to the packet's applicable adopted scope. `ordinary/not-adopted`
 gets the full critical review without a Zan matrix or a missing-Zan blocker;

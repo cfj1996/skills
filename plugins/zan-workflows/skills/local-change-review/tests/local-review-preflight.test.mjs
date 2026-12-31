@@ -7,6 +7,7 @@ import path from 'node:path';
 import {
   parseStandardAdoptionYaml,
   parseTaskRoutingYaml,
+  routeChangedFiles,
   runLocalReviewPreflight,
   scanMockMarkers,
 } from '../scripts/local-review-preflight.mjs';
@@ -261,4 +262,78 @@ test('scanMockMarkers ignores removed lines and only flags added lines or untrac
     untrackedSamples: [{ path: 'a.ts', content: '// MOCK-NEW-002' }],
   });
   assert.deepEqual(markers, ['MOCK-NEW-002']);
+});
+
+test('routeChangedFiles isolates per-file diffSignals so unrelated files do not cross-trigger routes', (t) => {
+  const pkRoot = createKnowledgeFixture(t);
+  const stdRoot = path.join(pkRoot, 'standards', 'zan-system');
+  const routes = parseTaskRoutingYaml(`
+schemaVersion: 1
+routes:
+  - id: mutation-feedback
+    signals: [提交]
+    changedFileMatch:
+      pathIncludes: [views]
+      diffSignals: [useMutation]
+    read:
+      - recipes/query-mutation-feedback.md
+`);
+  const crossFile = routeChangedFiles({
+    routes,
+    changedFiles: ['src/views/edit.vue', 'src/other/helper.ts'],
+    perFileDiffs: new Map([
+      ['src/views/edit.vue', '+const label = "title"'],
+      ['src/other/helper.ts', '+const m = useMutation()'],
+    ]),
+    zanStandardRoot: stdRoot,
+  });
+  assert.equal(crossFile.matchedRoutes.length, 0);
+
+  const sameFile = routeChangedFiles({
+    routes,
+    changedFiles: ['src/views/edit.vue'],
+    perFileDiffs: new Map([
+      ['src/views/edit.vue', '+const m = useMutation()'],
+    ]),
+    zanStandardRoot: stdRoot,
+  });
+  assert.equal(sameFile.matchedRoutes.length, 1);
+  assert.equal(sameFile.matchedRoutes[0].routeId, 'mutation-feedback');
+});
+
+test('runLocalReviewPreflight supports --scope working and staged to exclude prior branch commits', (t) => {
+  const pkRoot = createKnowledgeFixture(t);
+  const repo = initGitRepo(t);
+  writeFileSync(path.join(repo, 'a.ts'), 'export const a = 1;\n');
+  writeFileSync(path.join(repo, 'b.ts'), 'export const b = 1;\n');
+  git(repo, ['add', '.']);
+  git(repo, ['commit', '-m', 'init']);
+
+  git(repo, ['checkout', '-b', 'feature/cfj.1231.范围测试']);
+  writeFileSync(path.join(repo, 'a.ts'), 'export const a = 2;\n');
+  git(repo, ['add', 'a.ts']);
+  git(repo, ['commit', '-m', 'prior commit']);
+
+  writeFileSync(path.join(repo, 'b.ts'), 'export const b = 2;\n');
+  git(repo, ['add', 'b.ts']);
+  writeFileSync(path.join(repo, 'c.ts'), 'export const c = 1;\n');
+
+  const workingReport = runLocalReviewPreflight({
+    repoPath: repo,
+    baseRef: 'master',
+    projectKnowledgeRoot: pkRoot,
+    scope: 'working',
+  });
+  assert.equal(workingReport.scope, 'working');
+  assert.equal(workingReport.changes.committedCount, 0);
+  assert.deepEqual(workingReport.changes.businessFiles, ['b.ts', 'c.ts']);
+
+  const stagedReport = runLocalReviewPreflight({
+    repoPath: repo,
+    baseRef: 'master',
+    projectKnowledgeRoot: pkRoot,
+    scope: 'staged',
+  });
+  assert.equal(stagedReport.scope, 'staged');
+  assert.deepEqual(stagedReport.changes.businessFiles, ['b.ts']);
 });

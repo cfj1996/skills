@@ -28,6 +28,12 @@ Apply [the shared review checklist](../references/review-checklist.md) in full:
 behavior, correctness/security, engineering design, compatibility/impact and
 verification. Choose platform/project checks from the actual diff and call paths.
 Routine review still checks design and affected consumers; avoid broad style commentary.
+Keep read scope separate from blocking scope: inspect downstream consumers to catch regressions,
+but block only on unmet scope or defects/violations introduced or worsened by this diff.
+When this diff accidentally breaks downstream consumers, prefer a backward-compatible fix
+within the current change; when unavoidable contract changes require downstream edits, report
+affected consumers for scope confirmation rather than silently requesting broad refactors;
+never block on untouched pre-existing issues or push out-of-scope refactors on narrow fixes.
 
 Use Zan checks only for the packet's applicable adopted scope: `ordinary/not-adopted`
 needs no matrix and missing Zan files are not a blocker; `zan-enhanced/adopted`

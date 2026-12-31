@@ -492,7 +492,37 @@ export function discoverAffectedScopes(repoRoot, changedFiles) {
   return scopes;
 }
 
-export function routeChangedFiles({ routes, changedFiles, diffText, zanStandardRoot }) {
+export function splitUnifiedDiffByFile(diffText) {
+  const map = new Map();
+  let currentFile = null;
+  let buffer = [];
+
+  const flush = () => {
+    if (!currentFile || buffer.length === 0) return;
+    const prev = map.get(currentFile) || '';
+    const chunk = buffer.join('\n');
+    map.set(currentFile, prev ? `${prev}\n${chunk}` : chunk);
+    buffer = [];
+  };
+
+  for (const line of String(diffText ?? '').split(/\r?\n/)) {
+    const header = line.match(/^diff --git a\/(.+?) b\/(.+)$/);
+    if (header) {
+      flush();
+      currentFile = header[2].replace(/^"|"$/g, '');
+      buffer.push(line);
+      continue;
+    }
+    if (currentFile) buffer.push(line);
+  }
+  flush();
+  return map;
+}
+
+export function routeChangedFiles({ routes, changedFiles, diffText, perFileDiffs, zanStandardRoot }) {
+  const fileDiffLookup = perFileDiffs
+    ? (perFileDiffs instanceof Map ? perFileDiffs : new Map(Object.entries(perFileDiffs)))
+    : null;
   const pathsLower = changedFiles.map((f) => f.toLowerCase());
   const diffLower = String(diffText ?? '').toLowerCase();
   const matchedRoutes = [];
@@ -504,20 +534,47 @@ export function routeChangedFiles({ routes, changedFiles, diffText, zanStandardR
 
     const pathTokens = match.pathIncludes ?? [];
     const diffTokens = match.diffSignals ?? [];
-
-    const specificPathHits = pathTokens.filter(
-      (tok) => !GENERIC_PATH_TOKENS.has(tok.toLowerCase()) && pathsLower.some((p) => p.includes(tok.toLowerCase())),
-    );
-    const anyPathHits = pathTokens.filter((tok) => pathsLower.some((p) => p.includes(tok.toLowerCase())));
-    const diffHits = diffTokens.filter((sig) => sig.length >= 3 && diffLower.includes(sig.toLowerCase()));
-
     const matchedBy = [];
-    if (diffHits.length > 0 && anyPathHits.length > 0) {
-      matchedBy.push(`diff:${diffHits[0]}`, `path:${anyPathHits[0]}`);
-    } else if (specificPathHits.length > 0) {
-      matchedBy.push(`path:${specificPathHits[0]}`);
-    } else if (diffHits.length >= 2) {
-      matchedBy.push(`diff:${diffHits.slice(0, 2).join('+')}`);
+
+    if (fileDiffLookup) {
+      // Match each changed file strictly against its own path and own diff hunk to prevent cross-file bleed.
+      for (const relFile of changedFiles) {
+        const fileLower = relFile.toLowerCase();
+        const fileDiffLower = String(fileDiffLookup.get(relFile) ?? '').toLowerCase();
+
+        const specificPathHits = pathTokens.filter(
+          (tok) => !GENERIC_PATH_TOKENS.has(tok.toLowerCase()) && fileLower.includes(tok.toLowerCase()),
+        );
+        const anyPathHits = pathTokens.filter((tok) => fileLower.includes(tok.toLowerCase()));
+        const diffHits = diffTokens.filter((sig) => sig.length >= 3 && fileDiffLower.includes(sig.toLowerCase()));
+
+        if (diffHits.length > 0 && anyPathHits.length > 0) {
+          matchedBy.push(`diff:${diffHits[0]}@${relFile}`, `path:${anyPathHits[0]}@${relFile}`);
+          break;
+        }
+        if (specificPathHits.length > 0) {
+          matchedBy.push(`path:${specificPathHits[0]}@${relFile}`);
+          break;
+        }
+        if (diffHits.length >= 2) {
+          matchedBy.push(`diff:${diffHits.slice(0, 2).join('+')}@${relFile}`);
+          break;
+        }
+      }
+    } else {
+      const specificPathHits = pathTokens.filter(
+        (tok) => !GENERIC_PATH_TOKENS.has(tok.toLowerCase()) && pathsLower.some((p) => p.includes(tok.toLowerCase())),
+      );
+      const anyPathHits = pathTokens.filter((tok) => pathsLower.some((p) => p.includes(tok.toLowerCase())));
+      const diffHits = diffTokens.filter((sig) => sig.length >= 3 && diffLower.includes(sig.toLowerCase()));
+
+      if (diffHits.length > 0 && anyPathHits.length > 0) {
+        matchedBy.push(`diff:${diffHits[0]}`, `path:${anyPathHits[0]}`);
+      } else if (specificPathHits.length > 0) {
+        matchedBy.push(`path:${specificPathHits[0]}`);
+      } else if (diffHits.length >= 2) {
+        matchedBy.push(`diff:${diffHits.slice(0, 2).join('+')}`);
+      }
     }
 
     if (matchedBy.length > 0) {
@@ -601,9 +658,13 @@ export function runLocalReviewPreflight({
   baseRef: explicitBase,
   projectKnowledgeRoot: explicitKnowledgeRoot,
   targetKind = 'dev',
+  scope = 'branch',
 } = {}) {
   if (!['dev', 'test', 'main'].includes(targetKind)) {
     throw new Error(`--target-kind 必须为 dev | test | main，收到: ${targetKind}`);
+  }
+  if (!['branch', 'working', 'staged'].includes(scope)) {
+    throw new Error(`--scope 必须为 branch | working | staged，收到: ${scope}`);
   }
 
   const repoRoot = runGit(path.resolve(repoPath), ['rev-parse', '--show-toplevel']).trim();
@@ -611,7 +672,7 @@ export function runLocalReviewPreflight({
   const headSha = runGit(repoRoot, ['rev-parse', 'HEAD'], { allowFail: true })?.trim() || null;
   const { baseRef, baseSha } = resolveBaseRef(repoRoot, explicitBase);
 
-  const committedFiles = baseRef
+  const committedFiles = scope === 'branch' && baseRef
     ? (runGit(repoRoot, ['diff', '--name-only', `${baseRef}...HEAD`], { allowFail: true }) ?? '')
       .split(/\r?\n/)
       .map((s) => s.trim())
@@ -621,26 +682,52 @@ export function runLocalReviewPreflight({
     .split(/\r?\n/)
     .map((s) => s.trim())
     .filter(Boolean);
-  const unstagedFiles = (runGit(repoRoot, ['diff', '--name-only'], { allowFail: true }) ?? '')
-    .split(/\r?\n/)
-    .map((s) => s.trim())
-    .filter(Boolean);
-  const untrackedFiles = (runGit(repoRoot, ['ls-files', '--others', '--exclude-standard'], { allowFail: true }) ?? '')
-    .split(/\r?\n/)
-    .map((s) => s.trim())
-    .filter(Boolean);
+  const unstagedFiles = scope !== 'staged'
+    ? (runGit(repoRoot, ['diff', '--name-only'], { allowFail: true }) ?? '')
+      .split(/\r?\n/)
+      .map((s) => s.trim())
+      .filter(Boolean)
+    : [];
+  const untrackedFiles = scope !== 'staged'
+    ? (runGit(repoRoot, ['ls-files', '--others', '--exclude-standard'], { allowFail: true }) ?? '')
+      .split(/\r?\n/)
+      .map((s) => s.trim())
+      .filter(Boolean)
+    : [];
 
   const allChangedFiles = [...new Set([...committedFiles, ...stagedFiles, ...unstagedFiles, ...untrackedFiles])].sort();
   const businessFiles = allChangedFiles.filter((f) => !NOISE_PATH_RE.test(f));
   const noiseFiles = allChangedFiles.filter((f) => NOISE_PATH_RE.test(f));
 
   const diffChunks = [];
-  if (baseRef) {
+  const perFileDiffs = new Map();
+  const mergePerFile = (chunk) => {
+    for (const [file, text] of splitUnifiedDiffByFile(chunk).entries()) {
+      const prev = perFileDiffs.get(file) || '';
+      perFileDiffs.set(file, prev ? `${prev}\n${text}` : text);
+    }
+  };
+
+  if (scope === 'branch' && baseRef) {
     const committedDiff = runGit(repoRoot, ['diff', '--no-ext-diff', '-U0', `${baseRef}...HEAD`], { allowFail: true });
-    if (committedDiff) diffChunks.push(committedDiff.slice(0, 60_000));
+    if (committedDiff) {
+      diffChunks.push(committedDiff.slice(0, 60_000));
+      mergePerFile(committedDiff);
+    }
   }
-  const workingDiff = runGit(repoRoot, ['diff', '--no-ext-diff', '-U0', 'HEAD'], { allowFail: true });
-  if (workingDiff) diffChunks.push(workingDiff.slice(0, 60_000));
+  if (scope === 'staged') {
+    const stagedDiff = runGit(repoRoot, ['diff', '--cached', '--no-ext-diff', '-U0'], { allowFail: true });
+    if (stagedDiff) {
+      diffChunks.push(stagedDiff.slice(0, 60_000));
+      mergePerFile(stagedDiff);
+    }
+  } else {
+    const workingDiff = runGit(repoRoot, ['diff', '--no-ext-diff', '-U0', 'HEAD'], { allowFail: true });
+    if (workingDiff) {
+      diffChunks.push(workingDiff.slice(0, 60_000));
+      mergePerFile(workingDiff);
+    }
+  }
 
   const untrackedSamples = [];
   for (const rel of untrackedFiles.filter((f) => SOURCE_EXT_RE.test(f)).slice(0, 20)) {
@@ -650,7 +737,10 @@ export function runLocalReviewPreflight({
       if (!st.isFile() || st.size > 256 * 1024) continue;
       const content = readFileSync(abs, 'utf8').slice(0, 8000);
       untrackedSamples.push({ path: rel, content });
-      diffChunks.push(`+++ ${rel}\n${content}`);
+      const sampleText = `+++ ${rel}\n${content}`;
+      diffChunks.push(sampleText);
+      const prev = perFileDiffs.get(rel) || '';
+      perFileDiffs.set(rel, prev ? `${prev}\n${sampleText}` : sampleText);
     } catch {
       // ignore unreadable untracked file
     }
@@ -689,18 +779,18 @@ export function runLocalReviewPreflight({
     ? parseTaskRoutingYaml(readFileSync(taskRoutingPath, 'utf8'))
     : [];
 
-  const scopes = discoverAffectedScopes(repoRoot, businessFiles).map((scope) => {
-    if (scope.classification.zanStatus !== 'adopted') {
-      return { ...scope, matchedRoutes: [], mandatoryReadFiles: [] };
+  const scopes = discoverAffectedScopes(repoRoot, businessFiles).map((affectedScope) => {
+    if (affectedScope.classification.zanStatus !== 'adopted') {
+      return { ...affectedScope, matchedRoutes: [], mandatoryReadFiles: [] };
     }
     const routing = routeChangedFiles({
       routes,
-      changedFiles: scope.files,
-      diffText: combinedDiffText,
+      changedFiles: affectedScope.files,
+      perFileDiffs,
       zanStandardRoot,
     });
     return {
-      ...scope,
+      ...affectedScope,
       matchedRoutes: routing.matchedRoutes,
       mandatoryReadFiles: routing.mandatoryReadFiles,
     };
@@ -719,6 +809,7 @@ export function runLocalReviewPreflight({
     baseSha,
     behindCount,
     targetKind,
+    scope,
     projectKnowledgeRoot,
     changes: {
       totalCount: allChangedFiles.length,
@@ -740,13 +831,14 @@ export function runLocalReviewPreflight({
 }
 
 function parseArgs(argv) {
-  const opts = { repoPath: process.cwd(), targetKind: 'dev', json: false };
+  const opts = { repoPath: process.cwd(), targetKind: 'dev', scope: 'branch', json: false };
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i];
     if (arg === '--repo' && argv[i + 1]) opts.repoPath = argv[++i];
     else if (arg === '--base' && argv[i + 1]) opts.baseRef = argv[++i];
     else if (arg === '--project-knowledge' && argv[i + 1]) opts.projectKnowledgeRoot = argv[++i];
     else if (arg === '--target-kind' && argv[i + 1]) opts.targetKind = argv[++i];
+    else if (arg === '--scope' && argv[i + 1]) opts.scope = argv[++i];
     else if (arg === '--json') opts.json = true;
     else if (arg === '--help' || arg === '-h') opts.help = true;
     else throw new Error(`未知参数: ${arg}`);
@@ -759,7 +851,7 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.a
     const opts = parseArgs(process.argv.slice(2));
     if (opts.help) {
       process.stdout.write(
-        '用法: node local-review-preflight.mjs [--repo <path>] [--base <ref>] [--project-knowledge <path>] [--target-kind dev|test|main] [--json]\n',
+        '用法: node local-review-preflight.mjs [--repo <path>] [--base <ref>] [--project-knowledge <path>] [--target-kind dev|test|main] [--scope branch|working|staged] [--json]\n',
       );
       process.exit(0);
     }

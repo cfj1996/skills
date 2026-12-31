@@ -88,12 +88,13 @@ coverage before review. Worker self-checks are evidence, not independent review.
 Before assigning a reviewer, apply [实现评审复用](../../../references/change-consistency.md#实现评审复用).
 Carry forward a current independent pass covering the selected change. Where review
 is due, group the open scope into one `POST_CHANGE_REVIEW` per repository. Supply the [change-reviewer](../agents/change-reviewer.md) with the full diff,
-approved Plan/brief, repository/branch, behavior expectations and their sources,
+approved Plan/brief (explicitly including the confirmed checklist and non-touch boundaries), repository/branch, behavior expectations and their sources,
 risks, verification results and gaps; for `adopted` Zan scopes also pass the
 verified `AGENTS.md`/`StandardAdoption` classification, matched `task-routing.yaml`
 routes/resources, active `exceptions`, and lightweight contract-check (plus any
 on-demand `typecheck`) receipts. Include earlier findings and the affected delta on rework. Independent
 repositories still need their applicable integration acceptance.
+If review identifies downstream breakage caused by this diff, fix compatibility inside the approved change scope first; if an unavoidable contract change or suggested refactor requires editing out-of-scope downstream modules or rewriting pre-existing code, stop rework and return the affected scope to the user for explicit confirmation before expanding edits.
 For a specifically approved predecessor-output node, identify that exact purpose
 and provider scope in this review. Obtain independent review of the provider's
 current code and required pre-delivery checks while keeping later integration
