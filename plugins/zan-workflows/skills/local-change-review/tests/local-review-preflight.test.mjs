@@ -5,6 +5,7 @@ import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import {
+  discoverRelatedTests,
   parseStandardAdoptionYaml,
   parseTaskRoutingYaml,
   routeChangedFiles,
@@ -336,4 +337,29 @@ test('runLocalReviewPreflight supports --scope working and staged to exclude pri
   });
   assert.equal(stagedReport.scope, 'staged');
   assert.deepEqual(stagedReport.changes.businessFiles, ['b.ts']);
+});
+
+test('discoverRelatedTests finds cross-directory tests referencing modified shared modules without false positives on index.js', (t) => {
+  const repo = initGitRepo(t);
+  mkdirSync(path.join(repo, 'src/request'), { recursive: true });
+  mkdirSync(path.join(repo, 'src/views/doorPickup/__tests__'), { recursive: true });
+  mkdirSync(path.join(repo, 'src/views/unrelated/__tests__'), { recursive: true });
+
+  writeFileSync(path.join(repo, 'src/request/index.js'), 'export default {}\n');
+  writeFileSync(path.join(repo, 'src/request/microServer.js'), 'export const api = {}\n');
+  writeFileSync(
+    path.join(repo, 'src/views/doorPickup/__tests__/merchantFreight.spec.js'),
+    "test.each([['microServer.js'], ['index.js']])('vm', (file) => fs.readFileSync(path.resolve(__dirname, '../../../request', file)))\n",
+  );
+  writeFileSync(
+    path.join(repo, 'src/views/unrelated/__tests__/other.spec.js'),
+    "import other from '@/views/other/index.js'\nexport const x = other\n",
+  );
+  git(repo, ['add', '.']);
+  git(repo, ['commit', '-m', 'init']);
+
+  const related = discoverRelatedTests(repo, ['src/request/index.js', 'src/request/microServer.js']);
+  assert.equal(related.length, 1);
+  assert.equal(related[0].testFile, 'src/views/doorPickup/__tests__/merchantFreight.spec.js');
+  assert.deepEqual(related[0].matchedSourceFiles.sort(), ['src/request/index.js', 'src/request/microServer.js']);
 });

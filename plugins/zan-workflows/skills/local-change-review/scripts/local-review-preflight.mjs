@@ -653,6 +653,91 @@ function checkTestBranchPollution(repoRoot, baseRef) {
   return { checked: true, polluted: hits.length > 0, evidence: hits };
 }
 
+const TEST_FILE_RE = /(?:^|\/)(?:__tests__\/.*|[^/]+\.(?:spec|test)\.[^/]+)$/i;
+const GENERIC_BASENAMES = new Set(['index', 'main', 'app', 'types', 'type', 'const', 'constants', 'utils', 'util', 'helper', 'helpers', 'config']);
+
+function buildSourceTestMatchers(relSourcePath) {
+  const normalized = relSourcePath.replace(/\\/g, '/');
+  const noExt = normalized.replace(/\.[^/.]+$/, '');
+  const baseWithExt = path.posix.basename(normalized);
+  const baseNoExt = path.posix.basename(noExt);
+  const parentDir = path.posix.basename(path.posix.dirname(normalized));
+
+  const patterns = [];
+  const dirPlusBase = parentDir && parentDir !== '.' ? `${parentDir}/${baseNoExt}` : null;
+
+  if (baseNoExt === 'index' && parentDir && parentDir !== '.') {
+    // e.g. src/request/index.js -> match "@/request", "../request", "request/index", or VM loader referencing "request" + "index.js"
+    patterns.push({
+      label: `dir:${parentDir}/index`,
+      test: (text) =>
+        text.includes(`${parentDir}/index`) ||
+        new RegExp(`['"\`][^'"\`]*/${parentDir}['"\`]`).test(text) ||
+        (new RegExp(`['"\`][^'"\`]*/${parentDir}['"\`]|['"\`]${parentDir}['"\`]`).test(text) && text.includes(baseWithExt)),
+    });
+  } else {
+    if (dirPlusBase) {
+      patterns.push({ label: `path:${dirPlusBase}`, test: (text) => text.includes(dirPlusBase) });
+    }
+    if (!GENERIC_BASENAMES.has(baseNoExt.toLowerCase()) && baseNoExt.length >= 4) {
+      const escapedBase = baseNoExt.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      const re = new RegExp(`(?:^|[^A-Za-z0-9_])${escapedBase}(?:\\.[a-z0-9]+)?(?:$|[^A-Za-z0-9_])`);
+      patterns.push({ label: `symbol:${baseNoExt}`, test: (text) => re.test(text) });
+    }
+  }
+
+  return patterns;
+}
+
+export function discoverRelatedTests(repoRoot, businessFiles, { maxResults = 30 } = {}) {
+  const changedSet = new Set(businessFiles);
+  const changedSources = businessFiles.filter((f) => SOURCE_EXT_RE.test(f) && !TEST_FILE_RE.test(f));
+  if (changedSources.length === 0) return [];
+
+  const sourceMatchers = changedSources
+    .map((sourceFile) => ({ sourceFile, matchers: buildSourceTestMatchers(sourceFile) }))
+    .filter((entry) => entry.matchers.length > 0);
+  if (sourceMatchers.length === 0) return [];
+
+  const trackedFiles = (runGit(repoRoot, ['ls-files'], { allowFail: true }) ?? '')
+    .split(/\r?\n/)
+    .map((s) => s.trim())
+    .filter(Boolean);
+  const candidateTests = trackedFiles.filter(
+    (f) => TEST_FILE_RE.test(f) && SOURCE_EXT_RE.test(f) && !changedSet.has(f),
+  );
+
+  const hits = [];
+  for (const testFile of candidateTests) {
+    if (hits.length >= maxResults) break;
+    const abs = path.join(repoRoot, testFile);
+    try {
+      const st = statSync(abs);
+      if (!st.isFile() || st.size > 256 * 1024) continue;
+      const content = readFileSync(abs, 'utf8');
+      const matchedSourceFiles = [];
+      const matchedSignals = [];
+      for (const { sourceFile, matchers } of sourceMatchers) {
+        const hit = matchers.find((m) => m.test(content));
+        if (hit) {
+          matchedSourceFiles.push(sourceFile);
+          matchedSignals.push(hit.label);
+        }
+      }
+      if (matchedSourceFiles.length > 0) {
+        hits.push({
+          testFile,
+          matchedSourceFiles,
+          matchedSignals: [...new Set(matchedSignals)],
+        });
+      }
+    } catch {
+      // ignore unreadable test file
+    }
+  }
+  return hits;
+}
+
 export function runLocalReviewPreflight({
   repoPath = process.cwd(),
   baseRef: explicitBase,
@@ -800,6 +885,7 @@ export function runLocalReviewPreflight({
   const mockPolicyLevel = mockMarkers.length === 0
     ? 'clean'
     : (targetKind === 'main' ? 'production-blocker' : 'dev-or-test-warning');
+  const relatedTests = discoverRelatedTests(repoRoot, businessFiles);
 
   return {
     repoRoot,
@@ -820,6 +906,7 @@ export function runLocalReviewPreflight({
       businessFiles,
       noiseFiles,
     },
+    relatedTests,
     branchWarnings,
     testBranchPollution: pollution,
     mockScan: {

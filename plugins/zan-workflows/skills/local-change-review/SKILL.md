@@ -44,6 +44,7 @@ node <plugin-root>/skills/local-change-review/scripts/local-review-preflight.mjs
      - **业务枚举展示与未知值兜底（`ZAN-ENUM-PRESENTATION-001`/`ZAN-ENUM-FALLBACK-001`）**：是否散落多份映射、是否把未知枚举值静默改写为已知业务默认值；
      - **作用域最小化（`ZAN-SCOPE-MINIMAL-001`）**：单页需求是否无必要扩散到全局 Store/样式/存储或修改无关模块。
 4. **验证与轻量本地检查**：遵循 [local-verification.md](../../references/local-verification.md)。
+   - 核查预检输出的 `relatedTests`（反查出的引用了本次改动文件的跨目录既有单测，尤其是改动公共请求层/Store/工具层时），确认新增 `import`、函数签名或行为变化不会打崩既有单测（含自定义 VM / mock 映射）；必要时一并定向运行或指出回归缺口；
    - `adopted` 范围改动 API/契约文件时，核对或只读运行轻量契约检查（如 `contract:check` / `contract:release-check`）；
    - 不因未跑重型全仓 `lint` / `build` / 全项目 `typecheck` 而机械判不通过，但在存在具体类型/契约风险或用户明确要求时指出缺口，绝不把未运行检查说成已通过。
 5. **Mock 门禁（所有项目适用）**：遵循 [mock-development.md](../../references/mock-development.md)。
@@ -62,6 +63,7 @@ node <plugin-root>/skills/local-change-review/scripts/local-review-preflight.mjs
   - 需求本身变更契约、无法单边兼容 → 判阻断并列出受影响下游，提示**回退用户确认是否扩大清单**，不擅自要求顺手改下游；
   - 同文件或下游原有历史隐患、以及借“抽离 composable / 重构存量状态机 / 扩成全站公共层转换”等超出本轮目标的重构建议 → **禁止判阻断**，仅可在「非阻断后续提醒」中简述（默认不动）；
   - `adopted` 范围的 Zan 违规仅针对本次改动引入或明确命中 `exceptions.exitCriteria` 的问题阻断，不把老文件未触及的存量结构判为阻断。
+- **状态多写入点与生命周期同步检查（所有项目含非 Zan 均必查）**：只要 diff 修改了某状态变量（如 `loading` / `error` / `gateState` / 选中态）的流转分支，必须只读检索**同文件内该状态的全部其他写入点与生命周期回调**（如 `pageshow`、`onActivated`、`watch`、手动刷新/重置函数），核对新状态是否会在其他入口被旧分支静默覆盖。
 - 仅在已确认具体缺陷或违反适用 `MUST` 规则时判为阻断；按高信噪比原则合并同根因问题，给出精确 `file:line`（或 `diff hunk`）、规则 ID / 成立条件与最小整改方案。
 - 涉及高风险改动（鉴权/租户、金额/订单/结算/库存、破坏性写入、持久化迁移、公共包导出或跨模块大改动）时，按 `HIGH` 风险深度追踪完整调用链与异常恢复路径。
 

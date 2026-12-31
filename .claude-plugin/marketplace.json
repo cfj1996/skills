@@ -5,13 +5,13 @@
   },
   "metadata": {
     "description": "Zan Workflows plugin marketplace for TAPD delivery, local change review, and GitLab MR review.",
-    "version": "0.4.22"
+    "version": "0.4.23"
   },
   "plugins": [
     {
       "name": "zan-workflows",
       "description": "TAPD Bug repair, requirement development, pre-MR local review, scripted test delivery, and GitLab MR review.",
-      "version": "0.4.22",
+      "version": "0.4.23",
       "author": {
         "name": "Local developer"
       },

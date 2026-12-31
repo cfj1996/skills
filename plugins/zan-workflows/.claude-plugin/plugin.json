@@ -1,6 +1,6 @@
 {
   "name": "zan-workflows",
-  "version": "0.4.22",
+  "version": "0.4.23",
   "description": "TAPD Bug repair, requirement development, pre-MR local review, scripted test delivery, and GitLab MR review.",
   "author": {
     "name": "Local developer"
